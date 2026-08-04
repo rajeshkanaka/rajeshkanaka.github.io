@@ -51,6 +51,14 @@ export function SiteFooter() {
           >
             GitHub
           </a>
+          <a
+            href="https://x.com/raje1711"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground transition-colors"
+          >
+            X
+          </a>
         </div>
       </div>
     </footer>

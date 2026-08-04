@@ -176,8 +176,8 @@ function Home() {
                 className="link text-foreground"
               >
                 LinkedIn
-              </a>{" "}
-              and{" "}
+              </a>
+              ,{" "}
               <a
                 href="https://github.com/rajeshkanaka"
                 target="_blank"
@@ -185,6 +185,15 @@ function Home() {
                 className="link text-foreground"
               >
                 GitHub
+              </a>
+              , and{" "}
+              <a
+                href="https://x.com/raje1711"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link text-foreground"
+              >
+                X
               </a>
               .
             </p>
