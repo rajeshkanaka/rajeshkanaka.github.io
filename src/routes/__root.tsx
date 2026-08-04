@@ -72,14 +72,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Rajesh Pandhare — Technology Leader · AI/ML" },
+      {
+        name: "description",
+        content:
+          "Technology leader with 19+ years across AI/ML platforms, database architecture, and enterprise engineering.",
+      },
+      { name: "author", content: "Rajesh Pandhare" },
+      { property: "og:title", content: "Rajesh Pandhare — Technology Leader · AI/ML" },
+      {
+        property: "og:description",
+        content: "AI/ML platforms, database architecture, and engineering leadership. Pune, India.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {

@@ -12,6 +12,8 @@ export default defineConfig({
   // User site: https://rajeshkanaka.github.io/ (repo root, not /repo-name/)
   vite: {
     base: "/",
+    // IPv4 host so the prerender preview server also works where IPv6 is unavailable
+    preview: { host: "127.0.0.1" },
   },
   // Static export for GitHub Pages (no Cloudflare Worker bundle)
   cloudflare: false,
