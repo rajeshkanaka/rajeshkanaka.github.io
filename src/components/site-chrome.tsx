@@ -8,7 +8,7 @@ export function SiteHeader() {
   return (
     <header className="container-prose pt-10 sm:pt-14">
       <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-        <a href="/" className="font-serif text-xl font-medium tracking-tight">
+        <a href="/" className="font-serif text-2xl sm:text-[1.75rem] font-semibold tracking-tight">
           Rajesh Pandhare
         </a>
         <nav className="flex items-baseline gap-5 font-sans text-[0.8125rem] text-muted-foreground">
@@ -50,6 +50,14 @@ export function SiteFooter() {
             className="hover:text-foreground transition-colors"
           >
             GitHub
+          </a>
+          <a
+            href="https://x.com/raje1711"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground transition-colors"
+          >
+            X
           </a>
         </div>
       </div>

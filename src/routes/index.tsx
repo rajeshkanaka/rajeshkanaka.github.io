@@ -22,7 +22,10 @@ export const Route = createFileRoute("/")({
 
 function SectionHeading({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="label-sans border-t border-border pt-8">
+    <h2
+      id={id}
+      className="border-t border-border pt-8 font-serif text-2xl sm:text-[1.75rem] font-semibold tracking-tight"
+    >
       {children}
     </h2>
   );
@@ -146,9 +149,9 @@ function Home() {
       <main className="container-prose fade-in">
         {/* Intro */}
         <section className="pt-16 sm:pt-20">
-          <h1 className="font-serif text-4xl sm:text-[2.75rem] leading-[1.15] font-medium">
+          <h1 className="font-serif text-[2.5rem] sm:text-[3.25rem] leading-[1.12] font-semibold">
             Building intelligent systems —{" "}
-            <em className="font-normal">and the teams that ship them.</em>
+            <em className="font-medium">and the teams that ship them.</em>
           </h1>
           <div className="mt-8 space-y-5">
             <p>
@@ -176,8 +179,8 @@ function Home() {
                 className="link text-foreground"
               >
                 LinkedIn
-              </a>{" "}
-              and{" "}
+              </a>
+              ,{" "}
               <a
                 href="https://github.com/rajeshkanaka"
                 target="_blank"
@@ -185,6 +188,15 @@ function Home() {
                 className="link text-foreground"
               >
                 GitHub
+              </a>
+              , and{" "}
+              <a
+                href="https://x.com/raje1711"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link text-foreground"
+              >
+                X
               </a>
               .
             </p>
@@ -197,7 +209,7 @@ function Home() {
           <div className="mt-6 space-y-7">
             {work.map((w) => (
               <article key={w.title}>
-                <h3 className="font-medium">{w.title}</h3>
+                <h3 className="font-serif text-xl font-semibold">{w.title}</h3>
                 <p className="text-muted-foreground mt-1">{w.body}</p>
               </article>
             ))}
@@ -217,7 +229,7 @@ function Home() {
                   {job.period}
                 </p>
                 <div>
-                  <h3 className="font-medium">
+                  <h3 className="text-lg font-semibold">
                     {job.title}
                     <span className="text-muted-foreground font-normal"> · {job.company}</span>
                   </h3>
@@ -259,7 +271,7 @@ function Home() {
                   {e.period}
                 </p>
                 <p>
-                  <span className="font-medium">{e.school}</span>
+                  <span className="font-semibold">{e.school}</span>
                   <span className="text-muted-foreground"> — {e.detail}</span>
                 </p>
               </div>
