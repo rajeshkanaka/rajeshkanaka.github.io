@@ -5,7 +5,7 @@ export const C = {
   ink: '#1c2750',       // indigo paint
   paper: '#f2f0e8',
   lime: '#e7e8e1',      // lime-washed plaster
-  geru: '#8d3b2b',      // red-oxide band found on Maharashtrian walls
+  geru: '#83382a',      // red-oxide band found on Maharashtrian walls
   teak: '#6a4126',
   brass: '#c39b3f',
   marigold: '#eba21c',
@@ -92,6 +92,11 @@ export function wallTexture(S = 1024, wallH = 3.5, withBand = true) {
     }
   }
   if (!withBand) { grain(ctx, S, S, 6, 12); return c; }
+  // the wall is a little darker under the roof beams and brighter where the daylight reaches it
+  const shade = ctx.createLinearGradient(0, 0, 0, S);
+  shade.addColorStop(0, 'rgba(52,40,30,0.34)'); shade.addColorStop(0.1, 'rgba(52,40,30,0.12)');
+  shade.addColorStop(0.24, 'rgba(52,40,30,0)'); shade.addColorStop(0.62, 'rgba(255,250,235,0.05)'); shade.addColorStop(0.76, 'rgba(52,40,30,0.05)');
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, S, S);
   const px = S / wallH;                 // pixels per metre
   const band = Math.round(0.8 * px);
   ctx.fillStyle = C.geru; ctx.fillRect(0, S - band, S, band);
@@ -105,7 +110,9 @@ export function wallTexture(S = 1024, wallH = 3.5, withBand = true) {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  ctx.fillStyle = 'rgba(30,25,20,0.16)'; ctx.fillRect(0, S - 26, S, 26);
+  const foot = ctx.createLinearGradient(0, S - 110, 0, S);
+  foot.addColorStop(0, 'rgba(26,12,8,0)'); foot.addColorStop(1, 'rgba(26,12,8,0.5)');
+  ctx.fillStyle = foot; ctx.fillRect(0, S - 110, S, 110);
   grain(ctx, S, S, 6, 12);
   return c;
 }
@@ -242,10 +249,49 @@ export function ridgeTexture(seed, S = 2048, H = 256) {
 export function glowTexture(S = 128) {
   const [c, ctx] = makeCanvas(S, S);
   const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, 'rgba(255,214,150,1)');
-  g.addColorStop(0.25, 'rgba(255,170,80,0.55)');
-  g.addColorStop(1, 'rgba(255,140,40,0)');
+  g.addColorStop(0, 'rgba(255,226,170,1)');
+  g.addColorStop(0.12, 'rgba(255,186,96,0.7)');
+  g.addColorStop(0.4, 'rgba(255,140,50,0.16)');
+  g.addColorStop(1, 'rgba(255,120,30,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+  return c;
+}
+
+// Soft dark patch: under a lamp or a column, and along the foot of the wall.
+export function blobShadowTexture(S = 128) {
+  const [c, ctx] = makeCanvas(S, S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(20,14,10,0.6)'); g.addColorStop(0.45, 'rgba(20,14,10,0.28)'); g.addColorStop(1, 'rgba(20,14,10,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+  return c;
+}
+export function edgeShadowTexture(S = 64) {
+  const [c, ctx] = makeCanvas(S, 4);
+  const g = ctx.createLinearGradient(0, 0, S, 0);
+  g.addColorStop(0, 'rgba(20,14,10,0.42)'); g.addColorStop(0.35, 'rgba(20,14,10,0.14)'); g.addColorStop(1, 'rgba(20,14,10,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, 4);
+  return c;
+}
+// The shadow a framed plate throws on the wall behind it.
+export function frameShadowTexture(S = 256) {
+  const [c, ctx] = makeCanvas(S, S);
+  ctx.shadowColor = 'rgba(20,14,10,0.75)'; ctx.shadowBlur = S * 0.11;
+  ctx.fillStyle = 'rgba(20,14,10,0.75)';
+  ctx.fillRect(S * 0.2, S * 0.2, S * 0.6, S * 0.6);
+  return c;
+}
+// A sheet of sunlight: bright where it enters, fading towards the wall, soft at both sides.
+export function shaftTexture(S = 64) {
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / (S - 1), v = y / (S - 1);
+    const side = Math.min(1, Math.min(u, 1 - u) / 0.22);
+    const a = side * side * (3 - 2 * side) * Math.pow(1 - v, 1.4);
+    const i = (y * S + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(a * 255);
+  }
+  ctx.putImageData(img, 0, 0);
   return c;
 }
 
@@ -276,8 +322,8 @@ export function signTexture(title, W = 1280, H = 256) {
   ctx.strokeStyle = 'rgba(236,226,200,0.85)'; ctx.lineWidth = 4;
   ctx.strokeRect(22, 22, W - 44, H - 44);
   ctx.fillStyle = '#efe6cf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  fit(ctx, title, W - 180, 700, 124, SANS, { stretch: 'expanded' });
-  ctx.fillText(title, W / 2, H / 2 + 8);
+  fit(ctx, title, W - 150, 700, 132, SANS, { stretch: 'semi-condensed' });
+  ctx.fillText(title, W / 2, H / 2 + 10);
   return c;
 }
 
@@ -378,7 +424,12 @@ export function jobArt(d, W = 720) {
   let y = para(ctx, d.company, m, m + 430 * u, W - 2 * m, 66 * u, 3);
   ctx.fillStyle = '#4a4f66';
   setFont(ctx, 500, 40 * u, SERIF, { italic: true });
-  para(ctx, d.title, m, y + 6 * u, W - 2 * m, 46 * u, 2);
+  y = para(ctx, d.title, m, y + 6 * u, W - 2 * m, 46 * u, 2);
+  if (d.mark) {
+    ctx.fillStyle = C.ink;
+    setFont(ctx, 500, 36 * u, SANS);
+    para(ctx, d.mark, m, Math.max(y + 48 * u, H * 0.635), W - 2 * m, 44 * u, 3);
+  }
 
   // where this job sits on the whole career, 2005 to today
   const x0 = m, x1 = W - m, yy = H - m - 44 * u, y0 = 2005, y1 = 2027;

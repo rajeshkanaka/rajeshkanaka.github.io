@@ -69,6 +69,7 @@ export const work = [
 export const jobs = [
   {
     id: 'kpmg',
+    mark: 'Advisory. Generative-AI systems for enterprise clients.',
     from: '2026', to: 'now',
     title: 'Associate Director',
     company: 'KPMG Global Services',
@@ -78,6 +79,7 @@ export const jobs = [
   },
   {
     id: 'kanaka',
+    mark: 'Teams of up to 25. TalentPulse360 and Opteon.',
     from: '2020', to: '2026',
     title: 'Technology Lead, AI/ML',
     company: 'Kanaka Software Consulting',
@@ -88,6 +90,7 @@ export const jobs = [
   },
   {
     id: 'honeywell-2',
+    mark: 'Saudi Aramco, Pertamina and KOTC.',
     from: '2017', to: '2020',
     title: 'Advanced Systems Engineer',
     company: 'Honeywell Automation India',
@@ -98,6 +101,7 @@ export const jobs = [
   },
   {
     id: 'tieto-2',
+    mark: 'Westpac and Bank of America Merrill Lynch.',
     from: '2016', to: '2017',
     title: 'Senior Database Administrator',
     company: 'Tieto India',
@@ -108,6 +112,7 @@ export const jobs = [
   },
   {
     id: 'tcs',
+    mark: 'Morgan Stanley. More than 1,000 DB2 instances.',
     from: '2016', to: '', span: 'seven months',
     title: 'Assistant Consultant',
     company: 'Tata Consultancy Services',
@@ -115,6 +120,7 @@ export const jobs = [
   },
   {
     id: 'tieto-1',
+    mark: 'Westpac and Bank of America Merrill Lynch.',
     from: '2014', to: '2016',
     title: 'Senior Database Administrator',
     company: 'Tieto Software Technologies',
@@ -125,6 +131,7 @@ export const jobs = [
   },
   {
     id: 'aci',
+    mark: 'DBS Singapore, Standard Chartered and KBank Thailand.',
     from: '2008', to: '2014',
     title: 'Software Engineer',
     company: 'ACI Worldwide',
@@ -132,6 +139,7 @@ export const jobs = [
   },
   {
     id: 'honeywell-1',
+    mark: 'C++ for industrial data-acquisition systems.',
     from: '2006', to: '2008',
     title: 'Engineer',
     company: 'Honeywell Automation India',
@@ -139,6 +147,7 @@ export const jobs = [
   },
   {
     id: 'teamlease',
+    mark: 'Where it started.',
     from: '2005', to: '2006',
     title: 'Software Engineer',
     company: 'TeamLease Services',

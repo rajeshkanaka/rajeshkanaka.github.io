@@ -78,13 +78,19 @@ export function buildWorld(canvas, { big }) {
   const mGeru = std({ color: 0x7f3527, roughness: 1 });
   const mTile = std({ color: 0x9a4b33, roughness: 0.9 });
   const mBrass = new THREE.MeshStandardMaterial({ color: 0xc9a046, metalness: 1, roughness: 0.3 });
+  const mStone = std({ color: 0x5d5f63, roughness: 0.82, flatShading: true });
+  const flat = (cv, o = {}) => new THREE.MeshBasicMaterial({ map: tex(cv), transparent: true, depthWrite: false, ...o });
+  const blobCv = P.blobShadowTexture();
 
   // ---------------------------------------------------------------- veranda: floor, wall, roof
   const floorW = 2.55 - WALL_X;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorW, vLen), std({ map: tex(floorCv, floorW / 3.2, vLen / 3.2), roughness: 0.78 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorW, vLen), std({ map: tex(floorCv, floorW / 3.2, vLen / 3.2), roughness: 0.68 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(WALL_X + floorW / 2, 0, vMid);
   add(floor);
+
+  const footShade = new THREE.Mesh(new THREE.PlaneGeometry(1.5, vLen), flat(P.edgeShadowTexture()));
+  footShade.rotation.x = -Math.PI / 2; footShade.position.set(WALL_X + 0.75, 0.004, vMid); scene.add(footShade);
 
   const plinth = new THREE.Mesh(new THREE.PlaneGeometry(vLen, -COURT_Y), mBasalt);
   plinth.rotation.y = Math.PI / 2; plinth.position.set(2.55, COURT_Y / 2, vMid);
@@ -123,7 +129,9 @@ export function buildWorld(canvas, { big }) {
   // teak columns on stone bases, with the curved brackets of a wada
   const colZ = [];
   for (let z = GATE_Z - 1.6; z > END_Z + 1; z -= 3) colZ.push(z);
-  instanced(new THREE.BoxGeometry(0.38, 0.34, 0.38), mBasalt, colZ.map((z) => (d) => d.position.set(COL_X, 0.17, z)), { cast: true });
+  const baseGeo = new THREE.CylinderGeometry(0.185, 0.275, 0.36, 4); baseGeo.rotateY(Math.PI / 4);
+  instanced(baseGeo, mStone, colZ.map((z) => (d) => d.position.set(COL_X, 0.18, z)), { cast: true });
+  instanced(new THREE.BoxGeometry(0.26, 0.07, 0.26), mTeak, colZ.flatMap((z) => [(d) => d.position.set(COL_X, 0.4, z), (d) => d.position.set(COL_X, 2.74, z)]));
   instanced(new THREE.CylinderGeometry(0.092, 0.118, 2.5, 8), mTeak, colZ.map((z) => (d) => { d.position.set(COL_X, 1.59, z); d.rotation.y = Math.PI / 8; }), { cast: true });
   instanced(new THREE.BoxGeometry(0.3, 0.1, 0.3), mTeak, colZ.map((z) => (d) => d.position.set(COL_X, 2.89, z)), { cast: true });
   const bs = new THREE.Shape();
@@ -167,7 +175,7 @@ export function buildWorld(canvas, { big }) {
   for (const z of [GATE_Z, END_Z]) {
     const a = new THREE.Mesh(archGeo, mFacade);
     a.position.set(0, 0, z - 0.18);
-    add(a, { cast: z === END_Z });
+    add(a);
     const cop = new THREE.Mesh(coping, mTile);
     cop.position.set((span[0] + span[1]) / 2, archH + 0.08, z); add(cop);
     const l = new THREE.Mesh(bandL, mGeru); l.position.set((span[0] - half) / 2, 0.4, z + 0.185); add(l);
@@ -206,30 +214,71 @@ export function buildWorld(canvas, { big }) {
     }
     g.position.set(x, COURT_Y, z); scene.add(g);
   };
-  // chafa (frangipani) tree
+  // chafa (frangipani) trees: a short trunk, three limbs, and a broad canopy of small round masses
+  const mLeaf3 = std({ color: 0x7c9160, roughness: 1 });
+  const mBark = std({ color: 0x7b6f62, roughness: 1 });
+  const leaves = [[], [], []];
+  const up = new THREE.Vector3(0, 1, 0), va = new THREE.Vector3(), vb = new THREE.Vector3();
+  const limb = (ax, ay, az, bx, by, bz, rad) => {
+    va.set(ax, ay, az); vb.set(bx, by, bz);
+    const len = va.distanceTo(vb);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.68, rad, len, 7), mBark);
+    m.position.copy(va).add(vb).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, vb.clone().sub(va).normalize());
+    add(m, { cast: true });
+  };
+  const leaf = (x, y, z, sx, sy, k) => leaves[k].push((d) => { d.position.set(x, y, z); d.scale.set(sx, sy, sx); });
   const tree = (x, z, seed) => {
     const r = P.rng(seed);
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 2.6, 7), std({ color: 0x77695a }));
-    trunk.position.y = 1.3; trunk.rotation.z = 0.08; trunk.castShadow = true; g.add(trunk);
-    for (let i = 0; i < 11; i++) {
-      const s = new THREE.Mesh(leafGeo, i % 2 ? mLeaf : mLeaf2);
-      const a = r() * Math.PI * 2, rad = 0.4 + r() * 1.4;
-      s.scale.set(0.7 + r() * 0.6, 0.5 + r() * 0.4, 0.7 + r() * 0.6);
-      s.position.set(Math.cos(a) * rad, 2.9 + r() * 1.5, Math.sin(a) * rad);
-      s.castShadow = true; g.add(s);
+    const top = [x + (r() - 0.5) * 0.5, COURT_Y + 2.0 + r() * 0.5, z + (r() - 0.5) * 0.5];
+    limb(x, COURT_Y, z, ...top, 0.19);
+    for (let b = 0; b < 3; b++) {
+      const a = (b / 3) * Math.PI * 2 + r() * 0.8, reach = 0.9 + r() * 0.7;
+      const end = [top[0] + Math.cos(a) * reach, top[1] + 1.0 + r() * 0.6, top[2] + Math.sin(a) * reach];
+      limb(...top, ...end, 0.1);
+      for (let i = 0; i < 10; i++) {
+        const aa = r() * Math.PI * 2, rr = r() * 1.0, s0 = 0.38 + r() * 0.42;
+        leaf(end[0] + Math.cos(aa) * rr, end[1] + 0.15 + (r() - 0.35) * 0.9, end[2] + Math.sin(aa) * rr, s0, s0 * 0.78, Math.floor(r() * 3));
+      }
     }
-    g.position.set(x, COURT_Y, z); scene.add(g);
+    for (let i = 0; i < 7; i++) { const aa = r() * Math.PI * 2, rr = r() * 0.8, s0 = 0.5 + r() * 0.35; leaf(top[0] + Math.cos(aa) * rr, top[1] + 1.5 + r() * 0.6, top[2] + Math.sin(aa) * rr, s0, s0 * 0.8, Math.floor(r() * 3)); }
   };
   tulsi(9.5, lerp(GATE_Z, END_Z, 0.2)); tulsi(9.5, lerp(GATE_Z, END_Z, 0.68));
-  tree(7.2, lerp(GATE_Z, END_Z, 0.08), 3); tree(8.4, lerp(GATE_Z, END_Z, 0.42), 5);
-  tree(7.0, lerp(GATE_Z, END_Z, 0.6), 8); tree(8.0, lerp(GATE_Z, END_Z, 0.9), 13);
+  [[7.4, 0.045, 3], [9.2, 0.2, 4], [7.8, 0.36, 5], [10.4, 0.5, 6], [7.2, 0.62, 8], [9.0, 0.78, 9], [7.9, 0.93, 13]].forEach(([x, t, seed]) => tree(x, lerp(GATE_Z, END_Z, t), seed));
+
+  // terracotta pots with shrubs along the edge of the veranda
+  const potProf = [[0.0, 0], [0.11, 0], [0.16, 0.05], [0.2, 0.22], [0.18, 0.32], [0.15, 0.35], [0.17, 0.39], [0.13, 0.39]].map(([x, y]) => new THREE.Vector2(x, y));
+  const potZ = colZ.filter((z, i) => i % 2 === 1).map((z) => z - 1.5);
+  instanced(new THREE.LatheGeometry(potProf, 14), std({ color: 0xa65c3e, roughness: 0.85 }), potZ.map((z) => (d) => d.position.set(2.3, 0, z)), { cast: true });
+  const pr = P.rng(77);
+  potZ.forEach((z) => { for (let i = 0; i < 7; i++) { const s0 = 0.09 + pr() * 0.08; leaf(2.3 + (pr() - 0.5) * 0.26, 0.47 + pr() * 0.3, z + (pr() - 0.5) * 0.26, s0, s0, Math.floor(pr() * 3)); } });
+  const leafBall = new THREE.SphereGeometry(1, 14, 10);
+  leaves.forEach((list, k) => instanced(leafBall, [mLeaf, mLeaf2, mLeaf3][k], list, { cast: true }));
 
   // beyond the last arch: stone steps down to a lake, and the Sahyadri hills
-  const ghat = new THREE.Mesh(new THREE.PlaneGeometry(60, 7), groundMat(60 / 3.2, 7 / 3.2, 0xbdb7a8));
-  ghat.rotation.x = -Math.PI / 2; ghat.position.set(4, -0.004, END_Z - 3.5); add(ghat);
+  const ghat = new THREE.Mesh(new THREE.PlaneGeometry(60, 21), groundMat(60 / 3.2, 21 / 3.2, 0xbdb7a8));
+  ghat.rotation.x = -Math.PI / 2; ghat.position.set(4, -0.004, END_Z - 10.5); add(ghat);
   const lake = new THREE.Mesh(new THREE.PlaneGeometry(1400, 400), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   lake.rotation.x = -Math.PI / 2; lake.position.set(0, -0.35, END_Z - 207); scene.add(lake);
+  // the path of the low sun on the water
+  const shaftCv = P.shaftTexture();
+  const glitterGeo = new THREE.PlaneGeometry(9, 240); glitterGeo.rotateX(-Math.PI / 2); glitterGeo.translate(0, 0, -128);
+  const glitter = new THREE.Mesh(glitterGeo, flat(shaftCv, { blending: THREE.AdditiveBlending, fog: false, opacity: 0 }));
+  glitter.position.set(0, -0.33, END_Z - 21); scene.add(glitter);
+  // deepmala: the stone lamp tower that stands outside temples in Maharashtra
+  const TOWER = [2.0, END_Z - 15];
+  const towerBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 1.1), mBasalt); towerBase.position.set(TOWER[0], 0.2, TOWER[1]); add(towerBase, { cast: true });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.36, 3.5, 8), std({ color: 0x4a4c51, roughness: 0.85, flatShading: true }));
+  tower.position.set(TOWER[0], 2.15, TOWER[1]); add(tower, { cast: true });
+  const kalash = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), mBrass); kalash.position.set(TOWER[0], 4.02, TOWER[1]); add(kalash);
+  const towerFlames = [];
+  for (let row = 0; row < 9; row++) for (let k = 0; k < 8; k++) {
+    const y = 0.75 + row * 0.34, rad = lerp(0.36, 0.15, (y - 0.4) / 3.5) + 0.05, a = (k / 8) * Math.PI * 2 + (row % 2) * Math.PI / 8;
+    towerFlames.push((d) => d.position.set(TOWER[0] + Math.cos(a) * rad, y, TOWER[1] + Math.sin(a) * rad));
+  }
+  const towerLights = instanced(new THREE.SphereGeometry(0.03, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffb961, fog: false, transparent: true, opacity: 0 }), towerFlames, { receive: false });
+  const towerGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(P.glowTexture()), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
+  towerGlow.position.set(TOWER[0], 2.2, TOWER[1]); towerGlow.scale.set(3.0, 5.0, 1); scene.add(towerGlow);
   const ridges = [[110, 13, 0.0], [170, 24, 0.45], [260, 40, 0.8]].map(([dist, h, far], i) => {
     const m = new THREE.MeshBasicMaterial({ map: tex(P.ridgeTexture(17 + i * 9)), transparent: true, fog: false, depthWrite: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(dist * 9, h), m);
@@ -247,6 +296,7 @@ export function buildWorld(canvas, { big }) {
   const frames = [];
   const arts = [];
   const frameMatBase = std({ map: tex(teakCv, 1, 1), roughness: 0.6 });
+  const frameShadowMat = flat(P.frameShadowTexture(), { opacity: 0.6 });
   exhibits.forEach((ex) => {
     const map = tex(P.artFor(ex, big));
     let art;
@@ -260,6 +310,8 @@ export function buildWorld(canvas, { big }) {
       frame.position.set(WALL_X + 0.035, 1.72, ex.z);
       add(frame, { cast: false });
       frames.push(frame);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry((ex.w + 0.13) / 0.6, (ex.h + 0.13) / 0.6), frameShadowMat);
+      sh.rotation.y = Math.PI / 2; sh.position.set(WALL_X + 0.006, 1.72 - 0.07, ex.z - 0.03); scene.add(sh);
       art = new THREE.Mesh(new THREE.PlaneGeometry(ex.w, ex.h), new THREE.MeshStandardMaterial({ map, roughness: 0.88, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }));
       art.position.set(WALL_X + 0.074, 1.72, ex.z);
     }
@@ -270,29 +322,99 @@ export function buildWorld(canvas, { big }) {
   });
 
   // hanging boards that name each chapter
-  const boardGeo = new THREE.BoxGeometry(2.7, 0.54, 0.05);
-  const rodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.42, 6);
+  const boardGeo = new THREE.BoxGeometry(1.9, 0.38, 0.045);
+  const rodGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.3, 6);
   const mIron = std({ color: 0x25221f, roughness: 0.6, metalness: 0.6 });
   stops.forEach((s) => {
     const face = std({ map: tex(P.signTexture(s.title)), roughness: 0.75 });
     const board = new THREE.Mesh(boardGeo, [mTeak, mTeak, mTeak, mTeak, face, mTeak]);
-    board.position.set(0, 2.62, s.signZ); add(board, { cast: true });
-    for (const x of [-1.15, 1.15]) { const rod = new THREE.Mesh(rodGeo, mIron); rod.position.set(x, 3.09, s.signZ); add(rod); }
+    board.position.set(0, 2.8, s.signZ); add(board, { cast: true });
+    for (const x of [-0.8, 0.8]) { const rod = new THREE.Mesh(rodGeo, mIron); rod.position.set(x, 3.14, s.signZ); add(rod); }
   });
 
   // ---------------------------------------------------------------- brass lamps (samai)
-  const lampAt = [[-1.85, GATE_Z + 0.75], [1.85, GATE_Z + 0.75], [-1.75, END_Z + 0.7], [1.75, END_Z + 0.7]];
-  stops.forEach((s) => { lampAt.push([WALL_X + 0.42, s.signZ - 0.25], [COL_X - 0.5, s.signZ - 0.25]); });
+  const lampAt = [[-1.85, GATE_Z + 0.75, 1], [1.85, GATE_Z + 0.75, 1], [-1.75, END_Z + 0.7, 1], [1.75, END_Z + 0.7, 1]];
+  stops.forEach((s) => { lampAt.push([WALL_X + 0.3, s.signZ - 0.9, 0.84], [COL_X - 0.36, s.signZ - 0.9, 0.84]); });
   const prof = [[0.17, 0], [0.175, 0.03], [0.1, 0.07], [0.05, 0.13], [0.034, 0.25], [0.062, 0.3], [0.03, 0.36], [0.024, 0.8], [0.056, 0.85], [0.03, 0.9],
     [0.028, 1.0], [0.13, 1.06], [0.155, 1.1], [0.14, 1.115], [0.05, 1.09], [0.02, 1.13], [0.036, 1.2], [0.0, 1.3]].map(([x, y]) => new THREE.Vector2(x, y));
-  instanced(new THREE.LatheGeometry(prof, 20), mBrass, lampAt.map(([x, z]) => (d) => d.position.set(x, 0, z)), { cast: true });
+  instanced(new THREE.LatheGeometry(prof, 20), mBrass, lampAt.map(([x, z, k]) => (d) => { d.position.set(x, 0, z); d.scale.setScalar(k); }), { cast: true });
+  // soft contact shadows under lamps, columns and pots
+  const blobGeo = new THREE.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
+  instanced(blobGeo, flat(blobCv), [
+    ...lampAt.map(([x, z, k]) => (d) => { d.position.set(x, 0.005, z); d.scale.setScalar(0.75 * k); }),
+    ...colZ.map((z) => (d) => { d.position.set(COL_X, 0.005, z); d.scale.setScalar(1.0); }),
+    ...potZ.map((z) => (d) => { d.position.set(2.3, 0.005, z); d.scale.setScalar(0.62); }),
+  ], { receive: false });
   const glowMap = tex(P.glowTexture());
-  const flames = lampAt.map(([x, z]) => {
+  const flames = lampAt.map(([x, z, k]) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
-    sp.position.set(x, 1.19, z); sp.scale.setScalar(0.01); scene.add(sp);
+    sp.position.set(x, 1.2 * k, z); sp.scale.setScalar(0.01); sp.userData.k = k; scene.add(sp);
     return sp;
   });
   const lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc084, 0, 11, 1.7); scene.add(l); return l; });
+
+  // ---------------------------------------------------------------- sunbeams, dust, vignette
+  // Each gap between two columns lets in a slab of sunlight. It is drawn as a few faint sheets
+  // that run from the opening along the direction of the sun until they meet the floor or the wall.
+  const SHEETS = [0.7, 1.4, 2.1, 2.8];
+  const shaftPos = new Float32Array(SHEETS.length * 12), shaftUv = [], shaftIdx = [];
+  SHEETS.forEach((_, k) => { shaftUv.push(0, 1, 1, 1, 1, 0, 0, 0); shaftIdx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); });
+  const shaftGeo = new THREE.BufferGeometry();
+  shaftGeo.setAttribute('position', new THREE.BufferAttribute(shaftPos, 3));
+  shaftGeo.setAttribute('uv', new THREE.Float32BufferAttribute(shaftUv, 2));
+  shaftGeo.setIndex(shaftIdx);
+  const shaftMat = flat(shaftCv, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, opacity: 0 });
+  const shafts = instanced(shaftGeo, shaftMat, colZ.slice(0, -1).map((z) => (d) => d.position.set(0, 0, z)), { receive: false });
+  shafts.frustumCulled = false;
+  function aimShafts(d) {
+    const dx = Math.max(d.x, 0.05), dy = Math.max(d.y, 0.02);
+    SHEETS.forEach((y0, k) => {
+      const t = Math.min(y0 / dy, (COL_X - WALL_X) / dx);
+      const ex = COL_X - d.x * t, ey = y0 - d.y * t, ez = -d.z * t;
+      shaftPos.set([COL_X, y0, -0.22, COL_X, y0, -2.78, ex, ey, -2.78 + ez, ex, ey, -0.22 + ez], k * 12);
+    });
+    shaftGeo.attributes.position.needsUpdate = true;
+  }
+
+  const DUST = 520, dustPos = [], dustSeed = [];
+  const dr = P.rng(5);
+  for (let i = 0; i < DUST; i++) { dustPos.push(lerp(WALL_X + 0.1, COL_X + 0.5, dr()), 0.15 + dr() * 2.9, dr() * 18); dustSeed.push(dr()); }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dustPos, 3));
+  dustGeo.setAttribute('seed', new THREE.Float32BufferAttribute(dustSeed, 1));
+  const dustU = { sunDir: { value: new THREE.Vector3() }, camZ: { value: 0 }, time: { value: 0 }, scale: { value: 10 }, colour: { value: new THREE.Color() }, strength: { value: 0 } };
+  const dust = new THREE.Points(dustGeo, new THREE.ShaderMaterial({
+    uniforms: dustU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform vec3 sunDir; uniform float camZ; uniform float time; uniform float scale; attribute float seed; varying float vLit; varying float vIn;
+      void main(){
+        vec3 p = position;
+        p.z = camZ + 3.0 - mod(camZ + 3.0 - p.z, 18.0);
+        p.x += sin(time * 0.13 + seed * 40.0) * 0.22; p.y += sin(time * 0.09 + seed * 71.0) * 0.18; p.z += cos(time * 0.11 + seed * 23.0) * 0.2;
+        float lit = 0.0;
+        if (sunDir.x > 0.04 && sunDir.y > 0.0) {            // is this speck inside a beam? follow it back towards the sun
+          float t = (${COL_X.toFixed(2)} - p.x) / sunDir.x;
+          float y1 = p.y + t * sunDir.y, z1 = p.z + t * sunDir.z;
+          float y2 = y1 + (1.13 / sunDir.x) * sunDir.y;
+          float zc = mod(z1 - ${(GATE_Z - 1.6).toFixed(2)} + 1.5, 3.0) - 1.5;
+          lit = step(0.0, y1) * step(y1, 2.94) * step(y2, 3.2) * step(0.14, abs(zc));
+        }
+        float inside = step(p.z, ${(GATE_Z - 0.5).toFixed(2)}) * step(${(END_Z + 0.5).toFixed(2)}, p.z);
+        vLit = lit * inside; vIn = inside;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = min(scale * (0.5 + seed * 0.8) / max(0.8, -mv.z), scale * 0.7);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 colour; uniform float strength; varying float vLit; varying float vIn;
+      void main(){ float a = smoothstep(0.5, 0.08, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(colour, a * (0.02 + 0.5 * vLit) * strength * vIn); }`,
+  }));
+  dust.frustumCulled = false; scene.add(dust);
+
+  const vignette = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ vec2 q = vUv - 0.5; float a = smoothstep(0.4, 0.86, length(q * vec2(1.0, 0.92))) * 0.36; gl_FragColor = vec4(0.07, 0.045, 0.03, a); }',
+  }));
+  vignette.renderOrder = 1000; vignette.frustumCulled = false; scene.add(vignette);
 
   // ---------------------------------------------------------------- sun, sky, stars
   const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -304,17 +426,27 @@ export function buildWorld(canvas, { big }) {
   const fill = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   scene.add(fill);
 
-  const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(1, 0.3, 0) }, spread: { value: 0.36 } };
+  const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(1, 0.3, 0) }, spread: { value: 0.36 }, time: { value: 0 }, night: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
     uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunCol; uniform vec3 sunDir; uniform float spread; varying vec3 vDir;
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunCol; uniform vec3 sunDir; uniform float spread; uniform float time; uniform float night; varying vec3 vDir;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return s; }
       void main(){
         vec3 d = normalize(vDir);
         vec3 col = mix(hor, top, pow(clamp(d.y, 0.0, 1.0), spread));
         col = mix(col, hor * 0.9, smoothstep(0.0, -0.3, d.y));
         float s = max(dot(d, normalize(sunDir)), 0.0);
         col += sunCol * (pow(s, 1400.0) * 5.0 + pow(s, 40.0) * 0.3 + pow(s, 5.0) * 0.1);
+        if (d.y > 0.0) {                                   // thin, high cloud, stretched by the wind
+          vec2 cp = d.xz / (d.y + 0.14) * 0.42 + vec2(time * 0.0035, 0.0);
+          float c = smoothstep(0.5, 0.86, fbm(cp * vec2(0.8, 2.4))) * smoothstep(0.015, 0.2, d.y);
+          vec3 cc = mix(hor, vec3(1.0), 0.6 * (1.0 - night)) + sunCol * (0.18 + 0.5 * pow(s, 3.0));
+          col = mix(col, cc, c * 0.62);
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -354,12 +486,22 @@ export function buildWorld(canvas, { big }) {
     scene.environmentIntensity = now.env;
     renderer.toneMappingExposure = now.exposure;
 
-    skyU.top.value.copy(now.top); skyU.hor.value.copy(now.hor); skyU.sunCol.value.copy(now.sunCol).multiplyScalar(smooth(-6, 3, now.elev)); skyU.sunDir.value.copy(dir); skyU.spread.value = lerp(0.36, 0.2, night);
+    skyU.top.value.copy(now.top); skyU.hor.value.copy(now.hor); skyU.sunCol.value.copy(now.sunCol).multiplyScalar(smooth(-6, 3, now.elev)); skyU.sunDir.value.copy(dir); skyU.spread.value = lerp(0.36, 0.2, night); skyU.time.value = time; skyU.night.value = night;
     scene.fog.color.copy(now.hor);
     sky.position.copy(camera.position); stars.position.copy(camera.position);
     stars.material.opacity = night * 0.9;
     ridges.forEach((r) => { tmp.copy(now.top).multiplyScalar(0.5).lerp(now.hor, 0.14 + r.userData.far * 0.42); r.material.color.copy(tmp); r.userData.mirror.material.color.copy(tmp); });
-    lake.material.color.copy(now.hor).lerp(now.top, 0.45).multiplyScalar(0.9);
+    lake.material.color.copy(now.top).lerp(now.hor, 0.3).multiplyScalar(0.82);
+    const low = smooth(-7, 1, now.elev) * (1 - smooth(10, 22, now.elev));       // the sun is near the horizon
+    glitter.rotation.y = Math.atan2(-dir.x, -dir.z);
+    glitter.material.color.copy(now.sunCol); glitter.material.opacity = low * 0.5;
+
+    // sunbeams are strongest when the sun is low, and gone at night
+    const beam = smooth(0.5, 7, now.elev) * (1 - 0.7 * smooth(26, 46, now.elev));
+    if (beam > 0.001) aimShafts(dir);
+    shaftMat.color.copy(now.sunCol); shaftMat.opacity = beam * 0.1; shafts.visible = beam > 0.001;
+    dustU.sunDir.value.copy(dir); dustU.camZ.value = camera.position.z; dustU.time.value = time;
+    dustU.colour.value.copy(now.sunCol).lerp(tmp.set(0xffffff), 0.55); dustU.strength.value = smooth(1, 9, now.elev) * 0.8; dustU.scale.value = renderer.getPixelRatio() * 7;
 
     // plates glow a little after dark so they stay readable
     const glow = night * 0.34;
@@ -369,11 +511,13 @@ export function buildWorld(canvas, { big }) {
     const lit = smooth(0.25, 0.85, night);
     if (lit > 0.001) {
       const near = lampAt.map(([x, z], i) => [Math.abs(z - (camera.position.z - 2)), i]).sort((m, n) => m[0] - n[0]);
-      lampLights.forEach((l, k) => { const [, i] = near[k]; l.position.set(lampAt[i][0], 1.3, lampAt[i][1]); l.intensity = lit * 4.2; });
+      lampLights.forEach((l, k) => { const [, i] = near[k]; l.position.set(lampAt[i][0], 1.3 * lampAt[i][2], lampAt[i][1]); l.intensity = lit * 4.2; });
     } else lampLights.forEach((l) => { l.intensity = 0; });
+    towerLights.material.opacity = lit; towerLights.visible = lit > 0.01;
+    towerGlow.material.opacity = lit * 0.3;
     flames.forEach((f, i) => {
       const flick = 1 + Math.sin(time * 9 + i * 2.1) * 0.06 + Math.sin(time * 23 + i) * 0.03;
-      f.material.opacity = lit; f.scale.setScalar(Math.max(0.01, 0.62 * lit * flick));
+      f.material.opacity = lit; f.scale.setScalar(Math.max(0.01, 0.56 * f.userData.k * lit * flick));
     });
     return { night, lit };
   }

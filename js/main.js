@@ -126,9 +126,14 @@ function placeCamera(z) {
     look.set(lerp(look.x, hx, hero), lerp(look.y, hy, hero), lerp(look.z, hz, hero));
   }
   if (end > 0) look.set(lerp(look.x, narrow ? 0 : -1.5, end), lerp(look.y, narrow ? 1.3 : 1.75, end), lerp(look.z, END_Z, end));
+  pos.y += Math.sin(z * 2.3) * 0.011 * (1 - hero);              // the small rise and fall of walking
   cam.position.copy(pos);
   cam.lookAt(look);
+  par.x += (par.tx - par.x) * 0.06; par.y += (par.ty - par.y) * 0.06;   // the view leans a little towards the pointer
+  cam.rotateY(-par.x * 0.04); cam.rotateX(-par.y * 0.022);
 }
+const par = { x: 0, y: 0, tx: 0, ty: 0 };
+window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !reduced) { par.tx = (e.clientX / innerWidth) * 2 - 1; par.ty = (e.clientY / innerHeight) * 2 - 1; } }, { passive: true });
 
 // ---------------------------------------------------------------- overlay: caption, rail, contact
 const caption = $('caption'), reach = $('reach');
