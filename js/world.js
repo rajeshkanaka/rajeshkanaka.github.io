@@ -488,7 +488,7 @@ export function buildWorld(canvas, { big }) {
   const now = { sunCol: new THREE.Color(), top: new THREE.Color(), hor: new THREE.Color(), fillSky: new THREE.Color(), fillGround: new THREE.Color() };
   const dir = new THREE.Vector3();
   const tmp = new THREE.Color();
-  let hovered = -1, activeIdx = -1;
+  let hovered = -1, activeIdx = -1, beamsOn = true;
 
   function setDay(p, time) {
     dayAt(p, now);
@@ -518,7 +518,7 @@ export function buildWorld(canvas, { big }) {
     // sunbeams are strongest when the sun is low, and gone at night
     const beam = smooth(0.5, 7, now.elev) * (1 - 0.7 * smooth(26, 46, now.elev));
     if (beam > 0.001) aimShafts(dir);
-    shaftMat.color.copy(now.sunCol); shaftMat.opacity = beam * 0.1; shafts.visible = beam > 0.001;
+    shaftMat.color.copy(now.sunCol); shaftMat.opacity = beam * 0.1; shafts.visible = beamsOn && beam > 0.001;
     dustU.sunDir.value.copy(dir); dustU.camZ.value = camera.position.z; dustU.time.value = time;
     dustU.colour.value.copy(now.sunCol).lerp(tmp.set(0xffffff), 0.55); dustU.strength.value = smooth(1, 9, now.elev) * 0.8; dustU.scale.value = renderer.getPixelRatio() * 7;
 
@@ -549,6 +549,16 @@ export function buildWorld(canvas, { big }) {
     frames.forEach((f, k) => { if (f) { f.material.emissive.setHex(k === i ? 0xc39b3f : 0x000000); f.material.emissiveIntensity = k === i ? 0.45 : 0; } });
   }
 
+  // Called when the device cannot keep up: trade a little finish for a smooth walk.
+  function degrade(level) {
+    if (level >= 1) { beamsOn = false; dust.visible = false; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
+    if (level >= 2) {
+      renderer.setPixelRatio(1);
+      sun.shadow.mapSize.setScalar(1024);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+  }
+
   function resize(w, h) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -556,5 +566,5 @@ export function buildWorld(canvas, { big }) {
     camera.updateProjectionMatrix();
   }
 
-  return { renderer, scene, camera, targets, setDay, setHover, setActive: (i) => { activeIdx = i; }, resize, render: () => renderer.render(scene, camera) };
+  return { renderer, scene, camera, targets, setDay, setHover, setActive: (i) => { activeIdx = i; }, degrade, resize, render: () => renderer.render(scene, camera) };
 }

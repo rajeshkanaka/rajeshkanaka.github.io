@@ -361,10 +361,17 @@ function jumpFromHash() {
 
 // ---------------------------------------------------------------- the loop
 let raf = 0, firstFrame = true;
+let slowSum = 0, slowN = 0, quality = 0;
 function frame(t) {
   cancelAnimationFrame(raf);
   if (!walking || document.hidden || !look) { if (walking && !look) raf = requestAnimationFrame(frame); return; }
-  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  const rawMs = t - last;
+  const dt = Math.min(0.1, rawMs / 1000); last = t;
+  // watch the frame time; if this device is struggling, lower the quality one step (twice at most)
+  if (rawMs > 0 && rawMs < 250 && !firstFrame) {
+    slowSum += rawMs; slowN++;
+    if (slowN >= 100) { if (slowSum / slowN > 30 && quality < 2) world.degrade(++quality); slowSum = 0; slowN = 0; }
+  }
   if (tween) {
     const k = clamp((t - tween.t0) / tween.dur);
     window.scrollTo(0, lerp(tween.from, tween.to, ease(k)));
