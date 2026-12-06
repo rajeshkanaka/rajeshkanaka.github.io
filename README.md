@@ -8,7 +8,9 @@ You scroll to walk. The light moves from morning to dusk as you go, and each pla
 ## How it is made
 
 - **Three.js** (r180, kept in `js/vendor/`) with plain JavaScript modules. No framework and no build step.
-- The whole building is made in code from boxes, planes and one lathe shape. There are no 3D model files.
+- The whole building is made in code from boxes, planes and lathe shapes. There are no 3D model files.
+- Light is the main idea: the sun moves from morning to dusk as you walk, with sunbeams between the columns,
+  dust that glints inside them, soft contact shadows, and lamps that light up at dusk.
 - Wall, floor, wood and every plate are drawn with the 2D canvas and used as textures (`js/paint.js`).
 - Fonts are self-hosted: Anek Latin and Newsreader (both SIL Open Font License).
 - The same content is in `index.html` as plain text for search engines, screen readers,

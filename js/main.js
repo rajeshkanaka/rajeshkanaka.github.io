@@ -109,13 +109,15 @@ function placeCamera(z) {
   const end = smooth(Math.min(END_Z + 17, exhibits[exhibits.length - 1].standZ - 2.2), FINAL_Z, z);
 
   // how strongly the head is turned to the wall: full while passing plates, forward between chapters
-  let turn = 0;
+  let turn = 0, wideTurn = 0;
   for (const ex of exhibits) {
     const d = Math.max(0, Math.abs(z - ex.standZ) - (ex.w - 1.2) / 2);
-    turn = Math.max(turn, 1 - smooth(1.7, 3.5, d));
+    const t = 1 - smooth(1.7, 3.5, d);
+    turn = Math.max(turn, t);
+    if (ex.wide) wideTurn = Math.max(wideTurn, t);
   }
 
-  const sideX = narrow ? 1.45 : 1.15;
+  const sideX = narrow ? lerp(1.45, 1.95, wideTurn) : 1.15;      // on a phone, step back from the two wide walls
   let x = lerp(sideX * (0.55 + 0.45 * turn), narrow ? 0 : -1.9, smooth(GATE_Z - 3.5, START_Z, z));
   x = lerp(x, 0, end);
   pos.set(x, lerp(EYE, 1.72, hero), z);
@@ -156,11 +158,39 @@ function captionFor(ex) {
 function setActive(i) {
   if (i === active) return;
   active = i;
-  if (i < 0) { caption.hidden = true; return; }
-  const [where, title, line] = captionFor(exhibits[i]);
-  $('capWhere').textContent = where; $('capTitle').textContent = title; $('capLine').textContent = line;
-  caption.classList.toggle('caption--right', !!exhibits[i].wide);     // keep clear of the wide painted pieces
+  if (world) world.setActive(i);
+}
+
+// One line that introduces each chapter as you walk under its board.
+const INTRO = {
+  about: 'A short introduction.',
+  work: 'Three pieces of work I am proud of.',
+  experience: 'Nine roles in twenty years, newest first.',
+  writing: 'Articles on agentic coding and AI engineering.',
+  'open-source': 'Tools and teaching aids, built in the open.',
+  skills: 'What I work with, and where I studied.',
+};
+
+let capKey = '';
+function showCaption(key, c) {
+  if (key === capKey) return;
+  capKey = key;
+  if (!key) { caption.hidden = true; return; }
+  $('capWhere').textContent = c.where; $('capTitle').textContent = c.title; $('capLine').textContent = c.line;
+  $('capOpen').hidden = !c.button;
+  caption.classList.toggle('caption--right', !!c.right);       // keep clear of the wide painted pieces
+  caption.classList.toggle('caption--chapter', !!c.chapter);
   caption.hidden = false;
+  caption.classList.remove('is-in'); void caption.offsetWidth; caption.classList.add('is-in');
+}
+
+// The sun marker in the rail takes the colour of the hour.
+const TINTS = [[0, [247, 216, 134]], [0.42, [236, 166, 30]], [0.8, [236, 140, 32]], [0.93, [220, 92, 42]], [1, [150, 64, 46]]];
+function sunTint(t) {
+  let i = 0;
+  while (i < TINTS.length - 2 && t > TINTS[i + 1][0]) i++;
+  const [a, ca] = TINTS[i], [b, cb] = TINTS[i + 1], k = clamp((t - a) / (b - a));
+  return `rgb(${ca.map((v, j) => Math.round(lerp(v, cb[j], k))).join(',')})`;
 }
 
 function buildRail() {
@@ -195,12 +225,22 @@ function updateOverlay(z) {
     const d = Math.abs(z - ex.standZ), reachD = ex.wide ? ex.w / 2 + 0.2 : 1.25;
     if (d < reachD && d < bestD) { best = ex.index; bestD = d; }
   }
-  setActive(drawerOpen ? active : best);
-  caption.hidden = drawerOpen || active < 0;
+  let cap = null;
+  if (!drawerOpen) {
+    setActive(best);
+    if (best >= 0) {
+      const [where, title, line] = captionFor(exhibits[best]);
+      cap = [`ex${best}`, { where, title, line, button: true, right: exhibits[best].wide }];
+    } else {
+      const s = stops.find((x) => INTRO[x.key] && z <= x.signZ + 5.5 && z > x.z + 1.25);
+      if (s && p > 0.022) cap = [`ch${s.key}`, { where: clockAt(pOfZ(s.signZ)), title: s.title, line: INTRO[s.key], chapter: true }];
+    }
+  }
+  showCaption(cap ? cap[0] : '', cap ? cap[1] : null);
   reach.hidden = drawerOpen || p < 0.985;
 
   let cur = null;
-  for (const s of stops) if (z <= s.signZ + 1.5) cur = s;
+  for (const s of stops) if (z <= s.signZ + 5.5) cur = s;
   const key = cur ? cur.key : '';
   if (key !== chapter) {
     chapter = key;
@@ -210,6 +250,7 @@ function updateOverlay(z) {
   }
   $('railClock').textContent = clockAt(p);
   $('railSun').style.left = `${p * 100}%`;
+  $('railSun').style.background = sunTint(p);
   $('railDone').style.width = `${p * 100}%`;
 }
 
@@ -257,7 +298,7 @@ function openDrawer(i, moveCamera = true) {
   $('drawerPrev').disabled = i === 0; $('drawerNext').disabled = i === exhibits.length - 1;
   drawer.hidden = false;
   drawer.dataset.index = String(i);
-  setActive(i);
+  setActive(i); showCaption('', null);
   if (moveCamera) walkTo(ex.standZ);
   $('drawerClose').focus({ preventScroll: true });
 }

@@ -60,6 +60,10 @@ body.walk .drawer:not([hidden]) { display: flex; }
 }
 html.js body:not(.text):not(.walk-ready) .veil { display: flex; }
 body.walk-ready .veil { display: flex; opacity: 0; visibility: hidden; pointer-events: none; }
+.veil__arch { width: 58px; height: 58px; margin-bottom: 0.6rem; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.veil__arch path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: arch-draw 1.5s ease-in-out infinite alternate; }
+.veil__arch .sun { fill: var(--marigold); stroke: none; }
+@keyframes arch-draw { from { stroke-dashoffset: 1; } }
 .veil__name { font-family: var(--sans); font-weight: 800; font-stretch: 80%; font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1; }
 .veil__note { font-style: italic; color: var(--muted); }
 
@@ -100,6 +104,12 @@ body.past-hero .hero { visibility: hidden; }
   box-shadow: 0 14px 34px rgba(20, 24, 50, 0.22);
 }
 @media (min-width: 761px) { .caption--right { left: auto; right: clamp(14px, 3vw, 34px); } }
+.caption.is-in { animation: caption-in 0.36s cubic-bezier(.2,.7,.2,1); }
+@keyframes caption-in { from { opacity: 0; transform: translateY(12px); } }
+.caption--chapter { border-left-color: var(--geru); padding-top: 20px; padding-bottom: 22px; }
+.caption--chapter .caption__where { font-variant-numeric: tabular-nums; }
+.caption--chapter .caption__title { font-weight: 800; font-stretch: 80%; font-size: 2.9rem; line-height: 0.94; letter-spacing: -0.01em; margin-top: 0.35rem; }
+.caption--chapter .caption__line { font-style: italic; font-size: 1.15rem; margin-top: 0.55rem; }
 .caption__where { font-family: var(--sans); font-weight: 600; font-size: 0.9rem; color: var(--geru); line-height: 1.2; }
 .caption__title { font-family: var(--sans); font-weight: 700; font-stretch: 92%; font-size: 1.55rem; line-height: 1.08; margin-top: 0.3rem; }
 .caption__line { font-size: 1.05rem; line-height: 1.38; margin-top: 0.4rem; color: #2f3653; }
@@ -173,6 +183,7 @@ body.past-hero .hero { visibility: hidden; }
   .hero__line { font-size: 1.3rem; }
   .caption { left: 10px; right: 10px; width: auto; bottom: calc(var(--rail-h) + 10px); padding: 13px 16px 15px; }
   .caption__title { font-size: 1.3rem; }
+  .caption--chapter .caption__title { font-size: 2.2rem; }
   .caption__line { font-size: 0.98rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .reach { left: 10px; right: 10px; width: auto; bottom: calc(var(--rail-h) + 10px); padding: 18px; }
   .reach h2 { font-size: 2.1rem; }

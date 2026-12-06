@@ -98,15 +98,15 @@ export function wallTexture(S = 1024, wallH = 3.5, withBand = true) {
   shade.addColorStop(0.24, 'rgba(52,40,30,0)'); shade.addColorStop(0.62, 'rgba(255,250,235,0.05)'); shade.addColorStop(0.76, 'rgba(52,40,30,0.05)');
   ctx.fillStyle = shade; ctx.fillRect(0, 0, S, S);
   const px = S / wallH;                 // pixels per metre
-  const band = Math.round(0.8 * px);
+  const band = Math.round(0.62 * px);
   ctx.fillStyle = C.geru; ctx.fillRect(0, S - band, S, band);
   ctx.fillStyle = 'rgba(40,10,6,0.25)'; ctx.fillRect(0, S - band, S, 5);
-  ctx.fillStyle = C.geru; ctx.fillRect(0, S - band - 20, S, 6);
+  ctx.fillStyle = C.geru; ctx.fillRect(0, S - band - 17, S, 5);
   // rain and hand marks on the band
   for (let i = 0; i < 120; i++) {
     const x = r() * S, y = S - band + r() * band, rad = 20 + r() * 70;
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, `rgba(${r() < 0.5 ? '60,18,10' : '190,110,90'},${0.05 + r() * 0.06})`);
+    g.addColorStop(0, `rgba(${r() < 0.5 ? '60,18,10' : '190,110,90'},${0.025 + r() * 0.035})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
@@ -280,6 +280,32 @@ export function frameShadowTexture(S = 256) {
   ctx.fillRect(S * 0.2, S * 0.2, S * 0.6, S * 0.6);
   return c;
 }
+// A small arched niche in the wall (devli). Painted with its own shade so it reads as a recess.
+export function nicheTexture(W = 256, H = 340) {
+  const [c, ctx] = makeCanvas(W, H);
+  const cx = W / 2, half = W * 0.36, spring = H * 0.5, base = H * 0.93, rise = H * 0.34;
+  const on = (t) => { const a = Math.PI * (1 - t), pointy = 1 + 0.16 * Math.pow(Math.sin(a), 6); return [cx + Math.cos(a) * half, spring - Math.sin(a) * rise * pointy]; };
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(cx - half, base); ctx.lineTo(cx - half, spring);
+    for (let i = 0; i < 5; i++) {
+      const [ax, ay] = on(i / 5), [bx, by] = on((i + 1) / 5), mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const ox = mx - cx, oy = my - spring, len = Math.hypot(ox, oy) || 1;
+      ctx.quadraticCurveTo(mx + (ox / len) * W * 0.06, my + (oy / len) * W * 0.06, bx, by);
+    }
+    ctx.lineTo(cx + half, base); ctx.closePath();
+  };
+  path();
+  const g = ctx.createLinearGradient(0, spring - rise, 0, base);
+  g.addColorStop(0, '#77716a'); g.addColorStop(0.55, '#aaa59a'); g.addColorStop(1, '#cbc7bc');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  ctx.shadowColor = 'rgba(28,20,12,0.7)'; ctx.shadowBlur = W * 0.16; ctx.shadowOffsetX = W * 0.03; ctx.shadowOffsetY = W * 0.05;
+  ctx.lineWidth = W * 0.035; ctx.strokeStyle = 'rgba(28,20,12,0.3)';
+  path(); ctx.stroke();
+  ctx.restore();
+  return c;
+}
+
 // A sheet of sunlight: bright where it enters, fading towards the wall, soft at both sides.
 export function shaftTexture(S = 64) {
   const [c, ctx] = makeCanvas(S, S);
@@ -349,6 +375,22 @@ export function aboutArt(person, W = 1750) {
   return c;
 }
 
+// The last words on the wall, before the final arch.
+export function closingArt(lines, W = 1750) {
+  const H = W / 2;
+  const [c, ctx] = makeCanvas(W, H);
+  const u = W / 1750;
+  ctx.fillStyle = C.ink; ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 500, 150 * u, SERIF, { italic: true });
+  ctx.fillText(lines[0], 20 * u, 330 * u);
+  ctx.fillStyle = C.geru; ctx.fillRect(20 * u, 400 * u, 220 * u, 9 * u);
+  ctx.fillStyle = C.ink;
+  setFont(ctx, 800, 200 * u, SANS, { stretch: 'condensed' });
+  ctx.fillText(lines[1], 14 * u, 640 * u);
+  weather(ctx, W, H, 63, 2);
+  return c;
+}
+
 export function skillsArt(skills, W = 1750) {
   const H = W / 2;
   const [c, ctx] = makeCanvas(W, H);
@@ -370,6 +412,12 @@ export function skillsArt(skills, W = 1750) {
   return c;
 }
 
+function lip(ctx, W, H) {
+  const d = W * 0.03;
+  const edge = (x0, y0, x1, y1, rx, ry, rw, rh, a) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(18,12,8,${a})`); g.addColorStop(1, 'rgba(18,12,8,0)'); ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh); };
+  edge(0, 0, 0, d * 1.6, 0, 0, W, d * 1.6, 0.42); edge(0, 0, d, 0, 0, 0, d, H, 0.3);
+  edge(W, 0, W - d * 0.7, 0, W - d * 0.7, 0, d * 0.7, H, 0.16); edge(0, H, 0, H - d * 0.6, 0, H - d * 0.6, W, d * 0.6, 0.12);
+}
 function paperGround(ctx, W, H, colour, seed) {
   ctx.fillStyle = colour; ctx.fillRect(0, 0, W, H);
   grain(ctx, W, H, 5, seed);
@@ -395,7 +443,7 @@ export function workArt(d, W = 720) {
   }
   ctx.fillStyle = C.marigold;
   setFont(ctx, 500, 40 * u, SERIF, { italic: true });
-  para(ctx, d.figureLabel, m, y + 62 * u, W - 2 * m, 46 * u, 2);
+  const labelEnd = para(ctx, d.figureLabel, m, y + 62 * u, W - 2 * m, 46 * u, 2);
 
   ctx.fillStyle = C.paper;
   setFont(ctx, 400, 36 * u, SERIF);
@@ -404,6 +452,17 @@ export function workArt(d, W = 720) {
   lines.forEach((l, i) => ctx.fillText(l, m, base + i * 44 * u));
   fit(ctx, d.title, W - 2 * m, 700, 66 * u, SANS);
   ctx.fillText(d.title, m, base - 62 * u);
+
+  const tags = (d.tags || []).slice(0, 4), step = 46 * u;
+  const titleTop = base - 62 * u - 70 * u;
+  let ty = (labelEnd - 30 * u + titleTop) / 2 - ((tags.length - 1) * step) / 2 + 12 * u;
+  setFont(ctx, 500, 31 * u, SANS);
+  tags.forEach((t) => {
+    ctx.fillStyle = C.marigold; ctx.fillRect(m, ty - 12 * u, 18 * u, 4 * u);
+    ctx.fillStyle = 'rgba(242,240,232,0.82)'; ctx.fillText(t, m + 34 * u, ty);
+    ty += step;
+  });
+  lip(ctx, W, H);
   return c;
 }
 
@@ -442,6 +501,7 @@ export function jobArt(d, W = 720) {
   ctx.textAlign = 'left'; ctx.fillText('2005', x0, yy + 48 * u);
   ctx.textAlign = 'right'; ctx.fillText('today', x1, yy + 48 * u);
   ctx.textAlign = 'left';
+  lip(ctx, W, H);
   return c;
 }
 
@@ -465,6 +525,7 @@ export function articleArt(d, W = 720) {
   setFont(ctx, 500, 32 * u, SANS);
   ctx.fillText(d.date, m, H - m - 12 * u);
   ctx.textAlign = 'right'; ctx.fillText(d.read, W - m, H - m - 12 * u); ctx.textAlign = 'left';
+  lip(ctx, W, H);
   return c;
 }
 
@@ -499,6 +560,7 @@ export function repoArt(d, W = 720) {
   setFont(ctx, 500, 34 * u, SANS);
   ctx.fillText(d.lang, m + 44 * u, H - m - 22 * u);
   if (d.licence) { ctx.textAlign = 'right'; ctx.fillText(`${d.licence} licence`, W - m, H - m - 22 * u); ctx.textAlign = 'left'; }
+  lip(ctx, W, H);
   return c;
 }
 
@@ -522,6 +584,7 @@ export function eduArt(d, W = 720) {
   setFont(ctx, 500, 42 * u, SERIF, { italic: true });
   wrap(ctx, d.detail, W - 2.6 * m).forEach((l) => { ctx.fillText(l, W / 2, y + 16 * u); y += 50 * u; });
   ctx.textAlign = 'left';
+  lip(ctx, W, H);
   return c;
 }
 

@@ -84,7 +84,7 @@ export function buildWorld(canvas, { big }) {
 
   // ---------------------------------------------------------------- veranda: floor, wall, roof
   const floorW = 2.55 - WALL_X;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorW, vLen), std({ map: tex(floorCv, floorW / 3.2, vLen / 3.2), roughness: 0.68 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorW, vLen), std({ map: tex(floorCv, floorW / 3.2, vLen / 3.2), color: 0xe9e2d5, roughness: 0.68 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(WALL_X + floorW / 2, 0, vMid);
   add(floor);
@@ -171,15 +171,15 @@ export function buildWorld(canvas, { big }) {
   const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: 0.36, bevelEnabled: false, curveSegments: 10 });
   const mFacade = std({ map: tex(plasterCv, 1 / WALL_H), roughness: 0.96 });
   const coping = new THREE.BoxGeometry(span[1] - span[0] + 0.4, 0.16, 0.62);
-  const bandL = new THREE.PlaneGeometry(-half - span[0], 0.8), bandR = new THREE.PlaneGeometry(span[1] - half, 0.8);
+  const bandL = new THREE.PlaneGeometry(-half - span[0], 0.62), bandR = new THREE.PlaneGeometry(span[1] - half, 0.62);
   for (const z of [GATE_Z, END_Z]) {
     const a = new THREE.Mesh(archGeo, mFacade);
     a.position.set(0, 0, z - 0.18);
     add(a);
     const cop = new THREE.Mesh(coping, mTile);
     cop.position.set((span[0] + span[1]) / 2, archH + 0.08, z); add(cop);
-    const l = new THREE.Mesh(bandL, mGeru); l.position.set((span[0] - half) / 2, 0.4, z + 0.185); add(l);
-    const r = new THREE.Mesh(bandR, mGeru); r.position.set((span[1] + half) / 2, 0.4, z + 0.185); add(r);
+    const l = new THREE.Mesh(bandL, mGeru); l.position.set((span[0] - half) / 2, 0.31, z + 0.185); add(l);
+    const r = new THREE.Mesh(bandR, mGeru); r.position.set((span[1] + half) / 2, 0.31, z + 0.185); add(r);
   }
 
   // ---------------------------------------------------------------- outside: forecourt, courtyard, far wing, hills
@@ -320,6 +320,25 @@ export function buildWorld(canvas, { big }) {
     add(art);
     targets.push(art); arts.push(art);
   });
+
+  // small arched niches (devli) between the plates, each with a brass diya that is lit at dusk
+  const nicheZ = [];
+  for (let i = 0; i < exhibits.length - 1; i++) {
+    const a = exhibits[i], b = exhibits[i + 1];
+    if (a.chapter === b.chapter) nicheZ.push((a.z - a.w / 2 + b.z + b.w / 2) / 2);
+  }
+  const nicheGeo = new THREE.PlaneGeometry(0.46, 0.61); nicheGeo.rotateY(Math.PI / 2);
+  instanced(nicheGeo, new THREE.MeshStandardMaterial({ map: tex(P.nicheTexture()), transparent: true, roughness: 1, depthWrite: false }), nicheZ.map((z) => (d) => d.position.set(WALL_X + 0.006, 1.5, z)));
+  instanced(new THREE.BoxGeometry(0.09, 0.022, 0.36), mLime, nicheZ.map((z) => (d) => d.position.set(WALL_X + 0.045, 1.209, z)), { cast: true });
+  const diyaProf = [[0, 0], [0.03, 0], [0.056, 0.018], [0.062, 0.036], [0.05, 0.036], [0.02, 0.02], [0, 0.02]].map(([x, y]) => new THREE.Vector2(x, y));
+  instanced(new THREE.LatheGeometry(diyaProf, 12), mBrass, nicheZ.map((z) => (d) => d.position.set(WALL_X + 0.058, 1.22, z)));
+  const nicheGlowGeo = new THREE.PlaneGeometry(0.7, 0.7); nicheGlowGeo.rotateY(Math.PI / 2);
+  const nicheGlow = instanced(nicheGlowGeo, flat(P.glowTexture(), { blending: THREE.AdditiveBlending, fog: false, opacity: 0 }), nicheZ.map((z) => (d) => d.position.set(WALL_X + 0.075, 1.33, z)), { receive: false });
+
+  // the last words, painted on the wall before the final arch
+  const closingMap = tex(P.closingArt(['Thank you for walking with me.', 'Now, let’s talk.'], big ? 1750 : 1100));
+  const closing = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshStandardMaterial({ map: closingMap, transparent: true, roughness: 1, depthWrite: false, emissive: 0xffffff, emissiveMap: closingMap, emissiveIntensity: 0 }));
+  closing.rotation.y = Math.PI / 2; closing.position.set(WALL_X + 0.012, 1.74, END_Z + 10.6); add(closing);
 
   // hanging boards that name each chapter
   const boardGeo = new THREE.BoxGeometry(1.9, 0.38, 0.045);
@@ -469,7 +488,7 @@ export function buildWorld(canvas, { big }) {
   const now = { sunCol: new THREE.Color(), top: new THREE.Color(), hor: new THREE.Color(), fillSky: new THREE.Color(), fillGround: new THREE.Color() };
   const dir = new THREE.Vector3();
   const tmp = new THREE.Color();
-  let hovered = -1;
+  let hovered = -1, activeIdx = -1;
 
   function setDay(p, time) {
     dayAt(p, now);
@@ -505,7 +524,8 @@ export function buildWorld(canvas, { big }) {
 
     // plates glow a little after dark so they stay readable
     const glow = night * 0.34;
-    arts.forEach((m, i) => { m.material.emissiveIntensity = glow + (i === hovered ? 0.06 : 0); });
+    closing.material.emissiveIntensity = glow;
+    arts.forEach((m, i) => { m.material.emissiveIntensity = glow + (i === hovered ? 0.06 : 0) + (i === activeIdx ? 0.045 : 0); });
 
     // lamps: lit from sunset onwards; three real lights follow the nearest flames
     const lit = smooth(0.25, 0.85, night);
@@ -515,6 +535,7 @@ export function buildWorld(canvas, { big }) {
     } else lampLights.forEach((l) => { l.intensity = 0; });
     towerLights.material.opacity = lit; towerLights.visible = lit > 0.01;
     towerGlow.material.opacity = lit * 0.3;
+    nicheGlow.material.opacity = lit * 0.9; nicheGlow.visible = lit > 0.01;
     flames.forEach((f, i) => {
       const flick = 1 + Math.sin(time * 9 + i * 2.1) * 0.06 + Math.sin(time * 23 + i) * 0.03;
       f.material.opacity = lit; f.scale.setScalar(Math.max(0.01, 0.56 * f.userData.k * lit * flick));
@@ -535,5 +556,5 @@ export function buildWorld(canvas, { big }) {
     camera.updateProjectionMatrix();
   }
 
-  return { renderer, scene, camera, targets, setDay, setHover, resize, render: () => renderer.render(scene, camera) };
+  return { renderer, scene, camera, targets, setDay, setHover, setActive: (i) => { activeIdx = i; }, resize, render: () => renderer.render(scene, camera) };
 }
