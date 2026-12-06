@@ -7,11 +7,12 @@ export const person = {
   place: 'Pune, India',
   headline: 'Building intelligent systems, and the teams that ship them.',
   about: [
-    'Two decades of engineering, from industrial data systems to payment and banking databases for global banks, and now production generative-AI platforms.',
-    'Today I lead a generative-AI engineering team at KPMG Global Services in Pune. I write about agentic coding on Medium and build open-source tools on the side.',
+    'An AI-first technical leader with 19+ years in software engineering. For the last five I have driven generative-AI strategy, roadmaps and delivery for enterprise clients.',
+    'Today I lead a team of ten engineers at KPMG Global Services in Pune, delivering enterprise AI for banking and financial services clients. I also write about agentic coding and maintain open-source AI tooling.',
   ],
+  languages: ['English', 'Hindi', 'Marathi'],
   facts: [
-    { value: '20+', label: 'years in engineering' },
+    { value: '19+', label: 'years in software engineering' },
     { value: '25', label: 'engineers on the largest team I have led' },
     { value: '9', label: 'global banks and energy companies served' },
   ],
@@ -30,13 +31,13 @@ export const work = [
     title: 'TalentPulse360',
     figure: '7 days',
     figureTo: '30 minutes',
-    figureLabel: 'time for one review cycle',
-    line: 'A multi-agent generative-AI platform for HR.',
+    figureLabel: 'recruiter research time',
+    line: 'A multi-agent generative-AI platform for an executive search client.',
     body: [
-      'A production multi-agent generative-AI platform for HR, built on Gemini’s Agent Development Kit.',
-      'It compresses review cycles that took seven days into thirty minutes.',
+      'A production multi-agent generative-AI platform for an executive search client, built with Python, FastAPI, Google’s Agent Development Kit, Gemini, Vertex AI and pgvector.',
+      'It cut recruiter research time from seven days to thirty minutes and improved process efficiency by 85%.',
     ],
-    tags: ['Multi-agent systems', 'Gemini ADK', 'Google Cloud'],
+    tags: ['Multi-agent systems', 'Google ADK and Gemini', 'FastAPI', 'pgvector'],
   },
   {
     id: 'rag-vertex',
@@ -46,7 +47,7 @@ export const work = [
     figureLabel: 'retrieval and orchestration',
     line: 'Retrieval-augmented generation with stateful agents.',
     body: [
-      'Retrieval-augmented generation with pgvector and fine-tuned embeddings.',
+      'Scalable RAG pipelines with pgvector for context-aware LLM responses, with embeddings tuned for low-latency inference.',
       'Orchestrated with LangGraph for stateful, low-latency agent workflows.',
     ],
     tags: ['RAG', 'pgvector', 'LangGraph', 'Vertex AI'],
@@ -60,21 +61,36 @@ export const work = [
     line: 'Release management for a nationwide valuation platform.',
     body: [
       'Release management and incident response for a nationwide property-valuation platform.',
-      'The result was a 30% reduction in production downtime.',
+      'End-to-end CI/CD on Google Cloud and structured root cause analysis cut production downtime by 30%.',
     ],
-    tags: ['Release management', 'Incident response', 'Observability'],
+    tags: ['Release management', 'Incident response', 'CI/CD on Google Cloud'],
+  },
+  {
+    id: 'prompt-frameworks',
+    title: 'Prompt frameworks',
+    figure: '40%',
+    figureTo: '',
+    figureLabel: 'faster turnaround',
+    line: 'Automated report generation and competitor analysis.',
+    body: [
+      'Prompt engineering frameworks that automate report generation and competitor analysis.',
+      'They raised data accuracy and reduced turnaround time by 40%.',
+    ],
+    tags: ['Prompt engineering', 'Report automation', 'Competitor analysis'],
   },
 ];
 
 export const jobs = [
   {
     id: 'kpmg',
-    mark: 'Advisory. Generative-AI systems for enterprise clients.',
+    mark: 'A team of 10. Enterprise AI for banking and financial services.',
     from: '2026', to: 'now',
     title: 'Associate Director',
     company: 'KPMG Global Services',
     notes: [
-      'Lead an engineering team in the Advisory function, building production generative-AI systems for enterprise clients.',
+      'Lead a team of 10 engineers delivering enterprise AI solutions for banking and financial services clients.',
+      'Own a production RAG ingestion platform on Azure end to end: use-case intake, architecture, development, rollout, monitoring and support for a global banking client.',
+      'Drive the AI roadmap and the delivery operating model for client projects on an agentic low-code platform, and guide the migration of legacy projects to modern stacks.',
     ],
   },
   {
@@ -84,8 +100,11 @@ export const jobs = [
     title: 'Technology Lead, AI/ML',
     company: 'Kanaka Software Consulting',
     notes: [
-      'Led engineering teams of up to 25 building production generative-AI systems on Google Cloud: multi-agent platforms, RAG pipelines, and the data infrastructure beneath them.',
-      'Designed and shipped TalentPulse360, ran release management for Opteon, and deployed AI services on Cloud Run and Cloud SQL with full CI/CD and observability.',
+      'Defined the generative-AI strategy and technology roadmap for the company’s AI product line, from use-case discovery through architecture, build and production operations.',
+      'Architected and launched TalentPulse360, a multi-agent GenAI platform for an executive search client, cutting recruiter research time from 7 days to 30 minutes.',
+      'Built prompt engineering frameworks that automated report generation and competitor analysis, reducing turnaround time by 40%.',
+      'Set up the delivery operating model: CI/CD on Google Cloud, release management and incident response, which cut system downtime by 30%.',
+      'Directed and mentored engineering teams of up to 25.',
     ],
   },
   {
@@ -97,6 +116,7 @@ export const jobs = [
     notes: [
       'Directed delivery of enterprise automation for Saudi Aramco, Pertamina and KOTC, improving operational efficiency by up to 30%.',
       'Negotiated a ten-year service contract with Pertamina in Jakarta.',
+      'Improved production support processes, raising system uptime and reliability by 25%.',
     ],
   },
   {
@@ -116,7 +136,10 @@ export const jobs = [
     from: '2016', to: '', span: 'seven months',
     title: 'Assistant Consultant',
     company: 'Tata Consultancy Services',
-    notes: ['Led a team of 30 DBAs administering more than 1,000 production IBM DB2 instances for Morgan Stanley.'],
+    notes: [
+      'Led a team of 30 DBAs administering more than 1,000 production IBM DB2 instances for Morgan Stanley.',
+      'Set standard procedures for DB2 provisioning, backup, recovery and capacity planning.',
+    ],
   },
   {
     id: 'tieto-1',
@@ -135,7 +158,10 @@ export const jobs = [
     from: '2008', to: '2014',
     title: 'Software Engineer',
     company: 'ACI Worldwide',
-    notes: ['Built SQL and data-processing logic for high-volume payment systems serving DBS Singapore, Standard Chartered and KBank Thailand.'],
+    notes: [
+      'Built SQL, stored procedures and data-processing logic for high-volume payment systems serving DBS Singapore, Standard Chartered and KBank Thailand.',
+      'Delivered backend solutions for transaction processing platforms in regulated banking environments.',
+    ],
   },
   {
     id: 'honeywell-1',
@@ -143,7 +169,7 @@ export const jobs = [
     from: '2006', to: '2008',
     title: 'Engineer',
     company: 'Honeywell Automation India',
-    notes: ['Backend services and database interfaces in C++ for industrial data-acquisition systems.'],
+    notes: ['Backend services and database interfaces in C++ and SQL for real-time industrial data-acquisition systems.'],
   },
   {
     id: 'teamlease',
@@ -250,16 +276,23 @@ export const openSource = [
 export const openSourceMore = { label: 'All repositories on GitHub', url: `${G}?tab=repositories` };
 
 export const skills = [
-  { area: 'AI and ML', items: ['Generative AI', 'Multi-agent systems', 'RAG', 'Prompt engineering', 'LangGraph and LangChain', 'Vertex AI', 'Gemini ADK'] },
+  { area: 'AI and ML', items: ['Generative AI', 'Agentic AI', 'Multi-agent systems', 'RAG', 'LLMs', 'LangChain, LangGraph', 'Vertex AI, Google ADK'] },
   { area: 'Engineering', items: ['Python', 'C++', 'FastAPI', 'REST APIs', 'Application architecture', 'CI/CD', 'Observability'] },
-  { area: 'Data', items: ['SQL', 'PostgreSQL', 'DB2', 'pgvector', 'BigQuery', 'Dataflow', 'Pub/Sub'] },
-  { area: 'Cloud', items: ['Google Cloud', 'Cloud Run', 'Cloud SQL', 'Looker Studio', 'AIOps'] },
-  { area: 'Leadership', items: ['Team management', 'Stakeholder management', 'Product management', 'Six Sigma Green Belt'] },
+  { area: 'Data', items: ['SQL and query tuning', 'PostgreSQL', 'DB2', 'Vector databases', 'pgvector', 'BigQuery'] },
+  { area: 'Cloud', items: ['Google Cloud', 'Cloud Run', 'Cloud SQL', 'Azure OpenAI', 'Azure AI Search'] },
+  { area: 'Leadership', items: ['Team management', 'Stakeholder management', 'Project management', 'Product management'] },
 ];
 
 export const education = [
-  { id: 'mtech', year: '2018', school: 'BITS Pilani', detail: 'M.Tech, Computer Science' },
+  { id: 'mtech', year: '2018', school: 'BITS Pilani', detail: 'M.Tech, Computer Science. Grade 8.67 of 10.' },
   { id: 'btech', year: '2004', school: 'Savitribai Phule Pune University', detail: 'B.Tech, Computer Science and Engineering' },
+];
+
+export const certifications = [
+  'Claude Certified Architect, Foundations',
+  'Certified Partner Specialist, Gemini Enterprise Agent Development',
+  'Certified Partner Specialist, Gemini Enterprise Deployment',
+  'Six Sigma Green Belt',
 ];
 
 // The chapters of the walk, in order. `time` is only a label for the reader; the light is computed in world.js.

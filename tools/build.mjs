@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { person, work, jobs, writing, writingMore, openSource, openSourceMore, skills, education } from '../js/data.js';
+import { person, work, jobs, writing, writingMore, openSource, openSourceMore, skills, education, certifications } from '../js/data.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +24,7 @@ const reading = `
   <dl class="facts">
     ${person.facts.map((f) => `<div><dt>${esc(f.value)}</dt><dd>${esc(f.label)}</dd></div>`).join('\n    ')}
   </dl>
+  <p class="small">Languages: ${esc(person.languages.join(', '))}</p>
 </section>
 
 <section id="read-work">
@@ -69,6 +70,13 @@ const reading = `
   ${education.map((e) => `<div class="entry"><p class="when">${esc(e.year)}</p><div><h3>${esc(e.school)}</h3><p class="what">${esc(e.detail)}</p></div></div>`).join('\n  ')}
 </section>
 
+<section id="read-certifications">
+  <h2>Certifications</h2>
+  <ul class="list">
+    ${certifications.map((c) => `<li><p>${esc(c)}</p></li>`).join('\n    ')}
+  </ul>
+</section>
+
 <section id="read-contact">
   <h2>Contact</h2>
   <p><a href="mailto:${esc(person.email)}">${esc(person.email)}</a><br><a href="tel:${esc(person.phone.replace(/\s/g, ''))}">${esc(person.phone)}</a></p>
@@ -90,6 +98,7 @@ const jsonld = {
   sameAs: person.links.map((l) => l.url),
   alumniOf: education.map((e) => ({ '@type': 'CollegeOrUniversity', name: e.school })),
   knowsAbout: skills[0].items,
+  hasCredential: certifications.map((c) => ({ '@type': 'EducationalOccupationalCredential', name: c })),
 };
 
 const file = join(root, 'index.html');

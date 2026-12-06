@@ -136,10 +136,10 @@ body.past-hero .hero { visibility: hidden; }
 .rail__now { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
 .rail__now span:last-child { color: var(--geru); font-variant-numeric: tabular-nums; }
 .rail__line { position: relative; height: 3px; margin-top: 12px; background: rgba(28, 39, 80, 0.22); }
-.rail__done { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); width: 0; }
+.rail__done { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left center; will-change: transform; }
 .rail__sun {
   position: absolute; top: 50%; left: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
-  background: var(--marigold); border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink); pointer-events: none; z-index: 2;
+  background: var(--marigold); border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink); pointer-events: none; z-index: 2; will-change: transform;
 }
 .rail__stop {
   position: absolute; top: -13px; transform: translateX(-50%); padding: 10px 4px 0; background: none; border: 0; cursor: pointer;

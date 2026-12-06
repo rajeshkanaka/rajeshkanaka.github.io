@@ -588,6 +588,30 @@ export function eduArt(d, W = 720) {
   return c;
 }
 
+export function certArt(list, W = 720) {
+  const H = (W * 4) / 3, u = W / 720, m = 56 * u;
+  const [c, ctx] = makeCanvas(W, H);
+  paperGround(ctx, W, H, C.paper, 76);
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 6 * u; ctx.strokeRect(m * 0.55, m * 0.55, W - m * 1.1, H - m * 1.1);
+  ctx.lineWidth = 2 * u; ctx.strokeRect(m * 0.85, m * 0.85, W - m * 1.7, H - m * 1.7);
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  const x = m * 1.45, maxW = W - m * 2.9;
+  ctx.fillStyle = C.ink;
+  fit(ctx, 'Certifications', maxW, 800, 96 * u, SANS, { stretch: 'condensed' });
+  ctx.fillText('Certifications', x, m + 150 * u);
+  ctx.fillStyle = C.geru; ctx.fillRect(x, m + 186 * u, 120 * u, 7 * u);
+  let y = m + 290 * u;
+  list.forEach((t) => {
+    const [head, ...rest] = t.split(', ');
+    ctx.fillStyle = C.ink; setFont(ctx, 700, 40 * u, SANS);
+    y = para(ctx, head, x, y, maxW, 46 * u, 2);
+    if (rest.length) { ctx.fillStyle = '#4a4f66'; setFont(ctx, 500, 36 * u, SERIF, { italic: true }); y = para(ctx, rest.join(', '), x, y + 2 * u, maxW, 42 * u, 2); }
+    y += 40 * u;
+  });
+  lip(ctx, W, H);
+  return c;
+}
+
 export function artFor(ex, big) {
   const W = big ? 720 : 480, WW = big ? 1750 : 1100;
   switch (ex.kind) {
@@ -598,6 +622,7 @@ export function artFor(ex, big) {
     case 'article': return articleArt(ex.data, W);
     case 'repo': return repoArt(ex.data, W);
     case 'edu': return eduArt(ex.data, W);
+    case 'cert': return certArt(ex.data, W);
     default: return makeCanvas(8, 8)[0];
   }
 }

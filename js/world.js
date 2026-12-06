@@ -37,7 +37,14 @@ function dayAt(p, out) {
 
 export function buildWorld(canvas, { big }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, big ? 2 : 1.6));
+  // Never draw more than about 4.2 million pixels: a large retina window is the main cost of a frame.
+  let qualityScale = 1, viewW = 1, viewH = 1;
+  const applyRatio = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 1.6);
+    const cap = Math.sqrt(4.2e6 / Math.max(1, viewW * viewH));
+    renderer.setPixelRatio(Math.max(1, Math.min(dpr, cap) * qualityScale));
+  };
+  applyRatio();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -370,6 +377,7 @@ export function buildWorld(canvas, { big }) {
     sp.position.set(x, 1.2 * k, z); sp.scale.setScalar(0.01); sp.userData.k = k; scene.add(sp);
     return sp;
   });
+  const lampOrder = lampAt.map((_, i) => i);
   const lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc084, 0, 11, 1.7); scene.add(l); return l; });
 
   // ---------------------------------------------------------------- sunbeams, dust, vignette
@@ -486,7 +494,7 @@ export function buildWorld(canvas, { big }) {
 
   // ---------------------------------------------------------------- per-frame updates
   const now = { sunCol: new THREE.Color(), top: new THREE.Color(), hor: new THREE.Color(), fillSky: new THREE.Color(), fillGround: new THREE.Color() };
-  const dir = new THREE.Vector3();
+  const dir = new THREE.Vector3(), aim = new THREE.Vector3();
   const tmp = new THREE.Color();
   let hovered = -1, activeIdx = -1, beamsOn = true;
 
@@ -498,7 +506,8 @@ export function buildWorld(canvas, { big }) {
 
     const tz = Math.round((camera.position.z - 3) / 0.5) * 0.5;
     sun.target.position.set(1, 0, tz);
-    sun.position.copy(sun.target.position).addScaledVector(dir.y > 0.03 ? dir : dir.clone().setY(0.03).normalize(), 60);
+    aim.copy(dir); if (aim.y < 0.03) aim.setY(0.03).normalize();
+    sun.position.copy(sun.target.position).addScaledVector(aim, 60);
     sun.color.copy(now.sunCol); sun.intensity = now.sun * smooth(-1, 5, now.elev);
     sun.visible = sun.intensity > 0.02;
     fill.color.copy(now.fillSky); fill.groundColor.copy(now.fillGround); fill.intensity = now.fill;
@@ -530,8 +539,9 @@ export function buildWorld(canvas, { big }) {
     // lamps: lit from sunset onwards; three real lights follow the nearest flames
     const lit = smooth(0.25, 0.85, night);
     if (lit > 0.001) {
-      const near = lampAt.map(([x, z], i) => [Math.abs(z - (camera.position.z - 2)), i]).sort((m, n) => m[0] - n[0]);
-      lampLights.forEach((l, k) => { const [, i] = near[k]; l.position.set(lampAt[i][0], 1.3 * lampAt[i][2], lampAt[i][1]); l.intensity = lit * 4.2; });
+      const cz = camera.position.z - 2;
+      lampOrder.sort((m, n) => Math.abs(lampAt[m][1] - cz) - Math.abs(lampAt[n][1] - cz));
+      lampLights.forEach((l, k) => { const i = lampOrder[k]; l.position.set(lampAt[i][0], 1.3 * lampAt[i][2], lampAt[i][1]); l.intensity = lit * 4.2; });
     } else lampLights.forEach((l) => { l.intensity = 0; });
     towerLights.material.opacity = lit; towerLights.visible = lit > 0.01;
     towerGlow.material.opacity = lit * 0.3;
@@ -551,15 +561,20 @@ export function buildWorld(canvas, { big }) {
 
   // Called when the device cannot keep up: trade a little finish for a smooth walk.
   function degrade(level) {
-    if (level >= 1) { beamsOn = false; dust.visible = false; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25)); }
-    if (level >= 2) {
-      renderer.setPixelRatio(1);
+    if (level === 1) qualityScale = 0.8;                       // first, a slightly softer picture
+    if (level === 2) {                                         // then softer again, with a smaller shadow map
+      qualityScale = 0.64;
       sun.shadow.mapSize.setScalar(1024);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
+    if (level >= 3) { beamsOn = false; dust.visible = false; }  // last, give up the sunbeams and dust
+    applyRatio();
+    renderer.setSize(viewW, viewH, false);
   }
 
   function resize(w, h) {
+    viewW = w; viewH = h;
+    applyRatio();
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 64 : w / h < 1.25 ? 54 : 46;

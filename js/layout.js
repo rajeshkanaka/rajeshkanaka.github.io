@@ -1,6 +1,6 @@
 // Where everything stands along the veranda. Shared by the 3D world and the app.
 // The walk runs along -z. The wall with the exhibits is at x = WALL_X, the teak columns at x = COL_X.
-import { person, work, jobs, writing, openSource, skills, education, chapters } from './data.js';
+import { person, work, jobs, writing, openSource, skills, education, certifications, chapters } from './data.js';
 
 export const WALL_X = -2.2;
 export const COL_X = 2.2;
@@ -24,6 +24,7 @@ const items = {
   skills: [
     { kind: 'skills', id: 'skills', wide: true, data: skills },
     ...education.map((d) => ({ kind: 'edu', id: d.id, data: d })),
+    { kind: 'cert', id: 'certifications', data: certifications },
   ],
   contact: [],
 };
@@ -57,6 +58,25 @@ export const pOfZ = (z) => Math.min(1, Math.max(0, (START_Z - z) / LENGTH));
 export const zOfP = (p) => START_Z - p * LENGTH;
 stops.forEach((s) => { s.p = pOfZ(s.z); });
 exhibits.forEach((e) => { e.standZ = e.z + STAND; e.p = pOfZ(e.standZ); });
+
+// The walk slows down as you come to a plate and speeds up between plates, so a plate stays in front of
+// you a little longer. It only reshapes the forward motion: scrolling never pulls you back.
+const stations = [START_Z, ...exhibits.map((e) => e.standZ), FINAL_Z];
+export function dwell(z, k = 0.6) {
+  const n = stations.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = stations[i], b = stations[i + 1];
+    if (z <= a && z >= b) {
+      const t = (a - z) / (a - b);
+      let f;
+      if (i === 0) f = t + k * t * t - k * t * t * t;                                   // full speed at the gate
+      else if (i === n - 1) { const u = 1 - t; f = 1 - (u + k * u * u - k * u * u * u); } // and at the last arch
+      else f = t + (t * t * (3 - 2 * t) - t) * k;
+      return a - (a - b) * f;
+    }
+  }
+  return z;
+}
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };

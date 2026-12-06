@@ -2,7 +2,7 @@
 import { person, writingMore, openSourceMore } from './data.js';
 import {
   exhibits, stops, WALL_X, END_Z, FINAL_Z, GATE_Z, START_Z, LENGTH, EYE, STAND,
-  pOfZ, zOfP, clockAt, clamp, smooth, lerp,
+  pOfZ, zOfP, dwell, clockAt, clamp, smooth, lerp,
 } from './layout.js';
 
 const $ = (id) => document.getElementById(id);
@@ -73,6 +73,7 @@ function onResize() {
   maxScroll = Math.max(1, track.offsetHeight - innerHeight);
   const cv = $('scene');
   world.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight);
+  railW = $('railLine').clientWidth; shown.sun = -1;
 }
 
 function walkTo(z, fast = false) {
@@ -84,21 +85,12 @@ function walkTo(z, fast = false) {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 for (const ev of ['wheel', 'touchstart', 'keydown']) window.addEventListener(ev, () => { tween = null; }, { passive: true });
 
-// When the scrolling stops close to a plate, settle in front of it.
-let settle = 0, touching = false;
-window.addEventListener('touchstart', () => { touching = true; }, { passive: true });
-window.addEventListener('touchend', () => { touching = false; }, { passive: true });
-window.addEventListener('scroll', () => {
-  clearTimeout(settle);
-  if (!walking || tween || reduced) return;
-  settle = setTimeout(() => {
-    if (tween || touching || drawerOpen) return;
-    const z = zOfP(scrollP());
-    let best = null;
-    for (const ex of exhibits) { const d = Math.abs(z - ex.standZ); if (d < 1.1 && d > 0.04 && (!best || d < Math.abs(z - best.standZ))) best = ex; }
-    if (best) { const to = pOfZ(best.standZ) * maxScroll; tween = { from: window.scrollY, to, t0: performance.now(), dur: 520 }; }
-  }, 240);
-}, { passive: true });
+// How quickly the camera follows the scroll. A trackpad already scrolls smoothly, so follow it closely;
+// a mouse wheel moves in steps, so smooth those more.
+let follow = 10;
+window.addEventListener('wheel', (e) => { follow = e.deltaMode === 0 && Math.abs(e.deltaY) < 48 ? 18 : 8; }, { passive: true });
+window.addEventListener('touchstart', () => { follow = 16; }, { passive: true });
+window.addEventListener('keydown', () => { follow = 9; }, { passive: true });
 
 // ---------------------------------------------------------------- camera
 let look = null, pos = null;
@@ -151,6 +143,7 @@ function captionFor(ex) {
     case 'repo': return ['Open source', d.name, d.line];
     case 'skills': return ['Skills', 'What I work with', d.map((s) => s.area).join(', ')];
     case 'edu': return [`Education, ${d.year}`, d.school, d.detail];
+    case 'cert': return ['Certifications', `${d.length} certifications`, d.map((t) => t.split(', ')[0]).filter((v, i, arr) => arr.indexOf(v) === i).join(', ')];
     default: return ['', '', ''];
   }
 }
@@ -164,11 +157,11 @@ function setActive(i) {
 // One line that introduces each chapter as you walk under its board.
 const INTRO = {
   about: 'A short introduction.',
-  work: 'Three pieces of work I am proud of.',
-  experience: 'Nine roles in twenty years, newest first.',
+  work: 'Four pieces of work I am proud of.',
+  experience: 'Nine roles, newest first.',
   writing: 'Articles on agentic coding and AI engineering.',
   'open-source': 'Tools and teaching aids, built in the open.',
-  skills: 'What I work with, and where I studied.',
+  skills: 'What I work with, where I studied, and my certifications.',
 };
 
 let capKey = '';
@@ -216,9 +209,13 @@ function buildReach() {
     </dl>`;
 }
 
+const shown = { past: null, hero: -1, clock: '', sun: -1, tint: '' };
+let railW = 0;
 function updateOverlay(z) {
-  body.classList.toggle('past-hero', p > 0.022);
-  $('hero').style.opacity = String(1 - smooth(0.002, 0.02, p));
+  const past = p > 0.022;
+  if (past !== shown.past) { shown.past = past; body.classList.toggle('past-hero', past); }
+  const heroO = Math.round((1 - smooth(0.002, 0.02, p)) * 100) / 100;
+  if (heroO !== shown.hero) { shown.hero = heroO; $('hero').style.opacity = String(heroO); }
 
   let best = -1, bestD = 1e9;
   for (const ex of exhibits) {
@@ -248,10 +245,16 @@ function updateOverlay(z) {
     railStops.forEach((b, i) => b.setAttribute('aria-current', String(stops[i].key === key)));
     try { history.replaceState(null, '', key ? `#${key}` : location.pathname + location.search); } catch { /* not allowed in some frames */ }
   }
-  $('railClock').textContent = clockAt(p);
-  $('railSun').style.left = `${p * 100}%`;
-  $('railSun').style.background = sunTint(p);
-  $('railDone').style.width = `${p * 100}%`;
+  const clock = clockAt(p);
+  if (clock !== shown.clock) { shown.clock = clock; $('railClock').textContent = clock; }
+  const sunX = Math.round(p * railW * 2) / 2;
+  if (sunX !== shown.sun) {            // moved with transforms only, so the page does no layout work while you scroll
+    shown.sun = sunX;
+    $('railSun').style.transform = `translate3d(${sunX}px,0,0)`;
+    $('railDone').style.transform = `scaleX(${p.toFixed(4)})`;
+  }
+  const tint = sunTint(p);
+  if (tint !== shown.tint) { shown.tint = tint; $('railSun').style.background = tint; }
 }
 
 // ---------------------------------------------------------------- drawer
@@ -265,7 +268,8 @@ function drawerHtml(ex) {
   switch (ex.kind) {
     case 'about':
       return `<h2 id="drawerTitle">${esc(person.name)}</h2><p class="sub">${esc(person.headline)}</p>${paras(person.about)}
-        <dl class="facts">${person.facts.map((f) => `<div><dt>${esc(f.value)}</dt><dd>${esc(f.label)}</dd></div>`).join('')}</dl>`;
+        <dl class="facts">${person.facts.map((f) => `<div><dt>${esc(f.value)}</dt><dd>${esc(f.label)}</dd></div>`).join('')}</dl>
+        <p class="meta">Languages: ${esc(person.languages.join(', '))}</p>`;
     case 'work':
       return `<h2 id="drawerTitle">${esc(d.title)}</h2><p class="sub">${esc(d.line)}</p>${paras(d.body)}
         <ul class="tags">${d.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
@@ -280,6 +284,8 @@ function drawerHtml(ex) {
         <div class="links">${out('Open on GitHub', d.url)}<a class="plate-btn" href="${esc(openSourceMore.url)}" target="_blank" rel="noopener">${esc(openSourceMore.label)}</a></div>`;
     case 'skills':
       return `<h2 id="drawerTitle">Skills</h2><dl class="skills">${d.map((s) => `<dt>${esc(s.area)}</dt><dd>${esc(s.items.join(', '))}</dd>`).join('')}</dl>`;
+    case 'cert':
+      return `<h2 id="drawerTitle">Certifications</h2>${d.map((t) => `<p class="text">${esc(t)}</p>`).join('')}`;
     case 'edu':
       return `<p class="years">${esc(d.year)}</p><h2 id="drawerTitle">${esc(d.school)}</h2><p class="sub">${esc(d.detail)}</p>`;
     default: return '';
@@ -341,7 +347,7 @@ function setup() {
     if (typing) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      const z = zOfP(scrollP());
+      const z = dwell(zOfP(scrollP()));
       const dir = e.key === 'ArrowRight' ? 1 : -1;
       let i = active >= 0 ? active + dir : dir > 0 ? exhibits.findIndex((x) => x.standZ < z - 0.2) : exhibits.findLastIndex((x) => x.standZ > z + 0.2);
       if (dir > 0 && (active === exhibits.length - 1 || (i === -1 && active < 0))) { closeDrawer(); walkTo(FINAL_Z); return; }
@@ -361,16 +367,16 @@ function jumpFromHash() {
 
 // ---------------------------------------------------------------- the loop
 let raf = 0, firstFrame = true;
-let slowSum = 0, slowN = 0, quality = 0;
+let slowSum = 0, slowN = 0, quality = 0, startedAt = 0;
 function frame(t) {
   cancelAnimationFrame(raf);
   if (!walking || document.hidden || !look) { if (walking && !look) raf = requestAnimationFrame(frame); return; }
   const rawMs = t - last;
   const dt = Math.min(0.1, rawMs / 1000); last = t;
-  // watch the frame time; if this device is struggling, lower the quality one step (twice at most)
-  if (rawMs > 0 && rawMs < 250 && !firstFrame) {
+  // watch the frame time; if this device is not holding about 50 frames a second, lower the quality one step
+  if (rawMs > 0 && rawMs < 250 && !firstFrame && t - startedAt > 2500) {
     slowSum += rawMs; slowN++;
-    if (slowN >= 100) { if (slowSum / slowN > 30 && quality < 2) world.degrade(++quality); slowSum = 0; slowN = 0; }
+    if (slowN >= 70) { if (slowSum / slowN > 20.5 && quality < 3) world.degrade(++quality); slowSum = 0; slowN = 0; }
   }
   if (tween) {
     const k = clamp((t - tween.t0) / tween.dur);
@@ -378,14 +384,14 @@ function frame(t) {
     if (k >= 1) tween = null;
   }
   const target = scrollP();
-  p = reduced || firstFrame ? target : p + (target - p) * (1 - Math.exp(-dt * 7));
+  p = reduced || firstFrame ? target : p + (target - p) * (1 - Math.exp(-dt * follow));
   if (Math.abs(target - p) < 0.00002) p = target;
-  const z = zOfP(p);
+  const z = dwell(zOfP(p));
   placeCamera(z);
   world.setDay(p, t / 1000);
   world.render();
   updateOverlay(z);
-  if (firstFrame) { firstFrame = false; requestAnimationFrame(() => body.classList.add('walk-ready')); }
+  if (firstFrame) { firstFrame = false; startedAt = t; requestAnimationFrame(() => body.classList.add('walk-ready')); }
   raf = requestAnimationFrame(frame);
 }
 
