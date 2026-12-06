@@ -1,0 +1,222 @@
+/* Rajesh Pandhare: a walk through a wada veranda.
+   Colours come from the building: indigo paint, lime plaster, red-oxide (geru) band, teak, marigold. */
+
+@font-face { font-family: "Anek Latin"; src: url("../fonts/anek-latin.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("../fonts/newsreader.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("../fonts/newsreader-italic.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
+
+:root {
+  --ink: #1c2750;
+  --paper: #f2f0e8;
+  --lime: #e7e8e1;
+  --geru: #8d3b2b;
+  --marigold: #eba21c;
+  --teak: #6a4126;
+  --muted: #555a73;
+  --sans: "Anek Latin", "Segoe UI", system-ui, sans-serif;
+  --serif: Newsreader, Georgia, "Times New Roman", serif;
+  --rail-h: 78px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--lime); color: var(--ink); font-family: var(--serif); font-size: 1.125rem; line-height: 1.6; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--marigold); outline-offset: 3px; }
+
+/* ---------- buttons look like small painted sign plates */
+.plate-btn {
+  font-family: var(--sans); font-weight: 600; font-size: 0.98rem; line-height: 1; letter-spacing: 0.01em;
+  padding: 0.72em 1.05em 0.62em; border: 2px solid var(--ink); border-radius: 3px;
+  background: var(--paper); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block;
+}
+.plate-btn:hover { background: var(--ink); color: var(--paper); }
+.plate-btn--solid { background: var(--ink); color: var(--paper); }
+.plate-btn--solid:hover { background: var(--geru); border-color: var(--geru); }
+
+/* =====================================================================
+   Walk mode (3D). body.walk is set by the script when WebGL is ready.
+   ===================================================================== */
+#scene, .veil, .top, .hero, .caption, .rail, .drawer, .reach, .track { display: none; }
+
+body.walk { background: var(--lime); overscroll-behavior-y: none; }
+/* the canvas stops where the rail begins, so nothing opaque ever sits on top of it */
+body.walk #scene { display: block; position: fixed; top: 0; left: 0; width: 100%; height: calc(100vh - var(--rail-h)); height: calc(100dvh - var(--rail-h)); touch-action: pan-y; }
+body.walk .track { display: block; width: 1px; }
+body.walk .reading { display: none; }
+body.walk .top, body.text .top { display: flex; }
+body.walk .hero, body.walk .rail { display: block; }
+body.walk .caption:not([hidden]), body.walk .reach:not([hidden]) { display: block; }
+body.walk .drawer:not([hidden]) { display: flex; }
+
+.veil {
+  position: fixed; inset: 0; z-index: 50; background: var(--lime);
+  flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
+  transition: opacity 0.9s ease, visibility 0.9s;
+}
+html.js body:not(.text):not(.walk-ready) .veil { display: flex; }
+body.walk-ready .veil { display: flex; opacity: 0; visibility: hidden; pointer-events: none; }
+.veil__name { font-family: var(--sans); font-weight: 800; font-stretch: 80%; font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1; }
+.veil__note { font-style: italic; color: var(--muted); }
+
+/* ---------- top bar */
+.top { position: fixed; z-index: 20; top: 0; left: 0; right: 0; padding: 14px clamp(14px, 3vw, 34px); justify-content: space-between; align-items: center; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.top__mark {
+  font-family: var(--sans); font-weight: 800; font-stretch: 85%; font-size: 1.15rem; line-height: 1; text-decoration: none;
+  background: var(--paper); padding: 0.62em 0.8em 0.5em; border-radius: 3px;
+  opacity: 0; transform: translateY(-6px); transition: opacity 0.3s, transform 0.3s; visibility: hidden;
+}
+body.past-hero .top__mark, body.text .top__mark { opacity: 1; transform: none; visibility: visible; }
+.top .plate-btn { margin-left: auto; }
+
+/* ---------- hero: the name on the gate wall */
+.hero {
+  position: fixed; z-index: 10; left: clamp(18px, 5.5vw, 96px); top: calc((100% - var(--rail-h)) * 0.43); transform: translateY(-50%);
+  width: min(44vw, 640px); pointer-events: none; color: var(--ink);
+}
+.hero > * { opacity: 0; transform: translateY(14px); }
+body.walk-ready .hero > * { opacity: 1; transform: none; transition: opacity 0.9s ease, transform 0.9s cubic-bezier(.2,.7,.2,1); }
+body.walk-ready .hero > :nth-child(2) { transition-delay: 0.12s; }
+body.walk-ready .hero > :nth-child(3) { transition-delay: 0.22s; }
+body.walk-ready .hero > :nth-child(4) { transition-delay: 0.34s; }
+.hero__name { font-family: var(--sans); font-weight: 800; font-stretch: 78%; font-size: clamp(3.6rem, 10.4vw, 10rem); line-height: 0.84; letter-spacing: -0.015em; }
+.hero__name span { display: block; }
+.hero__line { font-style: italic; font-weight: 500; font-size: clamp(1.25rem, 2.1vw, 1.9rem); line-height: 1.22; margin-top: 1.1rem; max-width: 22ch; }
+.hero__role { font-family: var(--sans); font-weight: 500; font-size: 1.02rem; line-height: 1.4; margin-top: 1.1rem; color: var(--muted); }
+.hero__actions { margin-top: 1.5rem; display: flex; align-items: center; gap: 0.9rem; }
+.hero__actions .plate-btn { pointer-events: auto; font-size: 1.05rem; }
+body.past-hero .hero { visibility: hidden; }
+
+/* ---------- caption for the plate in front of you */
+.caption {
+  position: fixed; z-index: 12; left: clamp(14px, 3vw, 34px); bottom: calc(var(--rail-h) + 22px);
+  width: min(400px, calc(100vw - 28px)); padding: 18px 22px 20px;
+  background: var(--paper); border-left: 6px solid var(--marigold); border-radius: 0 3px 3px 0;
+  box-shadow: 0 14px 34px rgba(20, 24, 50, 0.22);
+}
+@media (min-width: 761px) { .caption--right { left: auto; right: clamp(14px, 3vw, 34px); } }
+.caption__where { font-family: var(--sans); font-weight: 600; font-size: 0.9rem; color: var(--geru); line-height: 1.2; }
+.caption__title { font-family: var(--sans); font-weight: 700; font-stretch: 92%; font-size: 1.55rem; line-height: 1.08; margin-top: 0.3rem; }
+.caption__line { font-size: 1.05rem; line-height: 1.38; margin-top: 0.4rem; color: #2f3653; }
+.caption .plate-btn { margin-top: 0.85rem; }
+
+/* ---------- contact, at the last arch */
+.reach {
+  position: fixed; z-index: 12; left: clamp(14px, 5vw, 80px); bottom: calc(var(--rail-h) + 28px);
+  width: min(430px, calc(100vw - 28px)); padding: 24px 26px; background: var(--paper); border-top: 6px solid var(--geru); border-radius: 3px;
+  box-shadow: 0 14px 34px rgba(10, 12, 30, 0.35);
+}
+.reach h2 { font-family: var(--sans); font-weight: 800; font-stretch: 80%; font-size: 2.6rem; line-height: 0.95; }
+.reach p { margin-top: 0.5rem; }
+.reach dl { margin-top: 1rem; display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; font-size: 1.02rem; }
+.reach dt { font-family: var(--sans); font-weight: 600; color: var(--geru); }
+.reach dd a { text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* ---------- rail: the walk as a day, with the sun as your position */
+.rail {
+  position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; height: var(--rail-h);
+  background: var(--paper); border-top: 4px solid var(--geru); padding: 9px clamp(18px, 5vw, 80px) 0;
+  font-family: var(--sans);
+}
+.rail__now { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
+.rail__now span:last-child { color: var(--geru); font-variant-numeric: tabular-nums; }
+.rail__line { position: relative; height: 3px; margin-top: 12px; background: rgba(28, 39, 80, 0.22); }
+.rail__done { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); width: 0; }
+.rail__sun {
+  position: absolute; top: 50%; left: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  background: var(--marigold); border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink); pointer-events: none; z-index: 2;
+}
+.rail__stop {
+  position: absolute; top: -13px; transform: translateX(-50%); padding: 10px 4px 0; background: none; border: 0; cursor: pointer;
+  font-family: var(--sans); font-weight: 500; font-size: 0.86rem; line-height: 1; white-space: nowrap; color: var(--muted);
+}
+.rail__stop::before { content: ""; display: block; width: 3px; height: 11px; margin: 0 auto 7px; background: var(--ink); }
+.rail__stop:hover, .rail__stop[aria-current="true"] { color: var(--ink); font-weight: 700; }
+.rail__stop:last-child { transform: translateX(-100%); }
+.rail__stop:last-child::before { margin-right: 0; }
+
+/* ---------- drawer with the full text of a plate */
+.drawer {
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(480px, 100vw);
+  background: var(--paper); border-left: 8px solid var(--teak); flex-direction: column;
+  box-shadow: -18px 0 50px rgba(15, 18, 40, 0.3);
+  animation: drawer-in 0.32s cubic-bezier(.2,.7,.2,1);
+}
+@keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } }
+.drawer__bar, .drawer__nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 22px; }
+.drawer__nav { border-top: 2px solid rgba(28, 39, 80, 0.14); }
+.drawer__where { font-family: var(--sans); font-weight: 600; font-size: 0.95rem; color: var(--geru); }
+.drawer__body { flex: 1; overflow-y: auto; padding: 8px 26px 30px; overscroll-behavior: contain; }
+.drawer__body h2 { font-family: var(--sans); font-weight: 800; font-stretch: 84%; font-size: clamp(2rem, 5vw, 2.7rem); line-height: 0.98; letter-spacing: -0.01em; }
+.drawer__body .years { font-family: var(--sans); font-weight: 800; font-stretch: 78%; font-size: 4.2rem; line-height: 0.9; color: var(--geru); margin-bottom: 0.4rem; }
+.drawer__body .sub { font-style: italic; font-size: 1.25rem; line-height: 1.3; margin-top: 0.5rem; color: var(--muted); }
+.drawer__body .meta { font-family: var(--sans); font-weight: 500; font-size: 0.98rem; color: var(--muted); margin-top: 0.6rem; }
+.drawer__body p.text, .drawer__body li.text { margin-top: 1rem; max-width: 58ch; }
+.drawer__body ul.tags { margin-top: 1.2rem; display: flex; flex-wrap: wrap; gap: 8px; }
+.drawer__body ul.tags li { font-family: var(--sans); font-weight: 500; font-size: 0.92rem; line-height: 1; padding: 0.55em 0.7em 0.45em; background: rgba(28, 39, 80, 0.09); border-radius: 3px; }
+.drawer__body .links { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 10px; }
+.drawer__body dl.facts { margin-top: 1.5rem; display: grid; gap: 1rem; }
+.drawer__body dl.facts dt { font-family: var(--sans); font-weight: 800; font-stretch: 78%; font-size: 3.4rem; line-height: 0.9; }
+.drawer__body dl.facts dd { font-family: var(--sans); color: var(--muted); }
+.drawer__body dl.skills dt { font-family: var(--sans); font-weight: 700; color: var(--geru); margin-top: 1.2rem; }
+
+/* ---------- phones and narrow windows */
+@media (max-width: 760px) {
+  :root { --rail-h: 66px; }
+  .hero { left: 20px; right: 20px; width: auto; top: 11vh; transform: none; }
+  .hero__name { font-size: clamp(3.4rem, 19vw, 6rem); }
+  .hero__line { font-size: 1.3rem; }
+  .caption { left: 10px; right: 10px; width: auto; bottom: calc(var(--rail-h) + 10px); padding: 13px 16px 15px; }
+  .caption__title { font-size: 1.3rem; }
+  .caption__line { font-size: 0.98rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .reach { left: 10px; right: 10px; width: auto; bottom: calc(var(--rail-h) + 10px); padding: 18px; }
+  .reach h2 { font-size: 2.1rem; }
+  .rail__stop { font-size: 0; padding: 10px 9px 0; }
+  .rail__stop::before { margin-bottom: 0; }
+  .drawer { top: auto; left: 0; width: 100vw; max-height: 86vh; border-left: 0; border-top: 8px solid var(--teak); animation-name: sheet-in; }
+  @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+}
+@media (max-height: 520px) and (min-width: 761px) {
+  .hero__name { font-size: clamp(3rem, 15vh, 6rem); }
+}
+
+/* =====================================================================
+   Text mode: the same content as a plain page. Also what search engines
+   and people without WebGL or with reduced motion get.
+   ===================================================================== */
+.reading { max-width: 44rem; margin: 0 auto; padding: clamp(5rem, 12vh, 8rem) 1.4rem 6rem; }
+.reading header h1 { font-family: var(--sans); font-weight: 800; font-stretch: 78%; font-size: clamp(3.4rem, 13vw, 7rem); line-height: 0.86; letter-spacing: -0.015em; }
+.reading .lede { font-style: italic; font-weight: 500; font-size: clamp(1.4rem, 3.4vw, 1.9rem); line-height: 1.25; margin-top: 1.2rem; max-width: 24ch; }
+.reading .role { font-family: var(--sans); font-weight: 500; color: var(--muted); margin-top: 1rem; }
+.reading section { margin-top: 4.2rem; padding-top: 1.1rem; border-top: 4px solid var(--geru); }
+.reading h2 { font-family: var(--sans); font-weight: 800; font-stretch: 84%; font-size: 2rem; line-height: 1; }
+.reading h3 { font-family: var(--sans); font-weight: 700; font-size: 1.3rem; line-height: 1.15; }
+.reading p { margin-top: 0.9rem; max-width: 62ch; }
+.reading .entry { margin-top: 2rem; display: grid; grid-template-columns: 7.2rem 1fr; gap: 0 1.2rem; }
+.reading .entry .when { font-family: var(--sans); font-weight: 700; color: var(--geru); font-variant-numeric: tabular-nums; padding-top: 0.12rem; }
+.reading .entry p { margin-top: 0.45rem; }
+.reading .entry .what { font-style: italic; color: var(--muted); margin-top: 0.1rem; }
+.reading .list > li { margin-top: 1.6rem; }
+.reading .list p { margin-top: 0.3rem; }
+.reading .small { font-family: var(--sans); font-size: 0.95rem; color: var(--muted); }
+.reading a { text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.reading a:hover { color: var(--geru); }
+.reading dl.skills { margin-top: 0.4rem; }
+.reading dl.skills dt { font-family: var(--sans); font-weight: 700; margin-top: 1.1rem; }
+.reading .facts { margin-top: 2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.reading .facts dt { font-family: var(--sans); font-weight: 800; font-stretch: 78%; font-size: clamp(2.6rem, 9vw, 4.2rem); line-height: 0.9; }
+.reading .facts dd { font-family: var(--sans); font-size: 0.98rem; color: var(--muted); line-height: 1.3; margin-top: 0.3rem; }
+.reading footer { margin-top: 5rem; font-family: var(--sans); font-size: 0.95rem; color: var(--muted); }
+@media (max-width: 560px) {
+  .reading .entry { grid-template-columns: 1fr; }
+  .reading .facts { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

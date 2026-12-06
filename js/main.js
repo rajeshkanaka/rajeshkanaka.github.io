@@ -1,0 +1,341 @@
+// The app: turns page scroll into a walk, moves the camera, and shows the words for each plate.
+import { person, writingMore, openSourceMore } from './data.js';
+import {
+  exhibits, stops, WALL_X, END_Z, FINAL_Z, GATE_Z, START_Z, LENGTH, EYE, STAND,
+  pOfZ, zOfP, clockAt, clamp, smooth, lerp,
+} from './layout.js';
+
+const $ = (id) => document.getElementById(id);
+const body = document.body;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const modeBtn = $('modeBtn');
+let world = null;
+let walking = false;
+
+function canWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+
+// ---------------------------------------------------------------- text mode / walk mode
+function showText() {
+  walking = false;
+  body.classList.remove('walk', 'past-hero');
+  body.classList.add('text');
+  modeBtn.textContent = 'Take the 3D walk';
+  modeBtn.hidden = !canWebGL();
+  window.scrollTo(0, 0);
+}
+
+async function showWalk() {
+  body.classList.remove('text');
+  body.classList.add('walk');
+  modeBtn.textContent = 'Read as text';
+  if (!world) {
+    try {
+      const [{ buildWorld }, { fontsReady }] = await Promise.all([import('./world.js'), import('./paint.js')]);
+      await fontsReady();
+      const big = Math.min(innerWidth, innerHeight) >= 700 && (navigator.deviceMemory || 8) >= 4;
+      world = buildWorld($('scene'), { big });
+      setup();
+    } catch (err) {
+      console.error(err);
+      showText();
+      return;
+    }
+  }
+  walking = true;
+  onResize();
+  window.scrollTo(0, 0);
+  jumpFromHash();
+  requestAnimationFrame((t) => { last = t; frame(t); });
+}
+
+modeBtn.addEventListener('click', () => { closeDrawer(); if (body.classList.contains('text')) showWalk(); else showText(); });
+
+// ---------------------------------------------------------------- scroll <-> place on the walk
+const track = $('track');
+let maxScroll = 1;
+let p = 0;              // smoothed place, 0..1
+let last = 0;
+let active = -1;        // plate in front of the camera
+let chapter = '';
+let tween = null;
+
+const scrollP = () => clamp(window.scrollY / maxScroll);
+
+let trackFor = 0;
+function onResize() {
+  if (!world) return;
+  // the length of the scroll only changes with the width, so a phone's address bar sliding away does not move you
+  if (trackFor !== innerWidth) { trackFor = innerWidth; track.style.height = `${Math.round(LENGTH * innerHeight * 0.3 + innerHeight)}px`; }
+  maxScroll = Math.max(1, track.offsetHeight - innerHeight);
+  const cv = $('scene');
+  world.resize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight);
+}
+
+function walkTo(z, fast = false) {
+  const to = pOfZ(z) * maxScroll, from = window.scrollY;
+  if (reduced || fast) { window.scrollTo(0, to); return; }
+  const dist = Math.abs(to - from) / innerHeight;
+  tween = { from, to, t0: performance.now(), dur: clamp(450 + dist * 260, 500, 2600) };
+}
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+for (const ev of ['wheel', 'touchstart', 'keydown']) window.addEventListener(ev, () => { tween = null; }, { passive: true });
+
+// When the scrolling stops close to a plate, settle in front of it.
+let settle = 0, touching = false;
+window.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+window.addEventListener('touchend', () => { touching = false; }, { passive: true });
+window.addEventListener('scroll', () => {
+  clearTimeout(settle);
+  if (!walking || tween || reduced) return;
+  settle = setTimeout(() => {
+    if (tween || touching || drawerOpen) return;
+    const z = zOfP(scrollP());
+    let best = null;
+    for (const ex of exhibits) { const d = Math.abs(z - ex.standZ); if (d < 1.1 && d > 0.04 && (!best || d < Math.abs(z - best.standZ))) best = ex; }
+    if (best) { const to = pOfZ(best.standZ) * maxScroll; tween = { from: window.scrollY, to, t0: performance.now(), dur: 520 }; }
+  }, 240);
+}, { passive: true });
+
+// ---------------------------------------------------------------- camera
+let look = null, pos = null;
+function placeCamera(z) {
+  const cam = world.camera;
+  const narrow = cam.aspect < 0.8;
+  const hero = smooth(GATE_Z - 1, START_Z - 0.4, z);
+  const end = smooth(Math.min(END_Z + 17, exhibits[exhibits.length - 1].standZ - 2.2), FINAL_Z, z);
+
+  // how strongly the head is turned to the wall: full while passing plates, forward between chapters
+  let turn = 0;
+  for (const ex of exhibits) {
+    const d = Math.max(0, Math.abs(z - ex.standZ) - (ex.w - 1.2) / 2);
+    turn = Math.max(turn, 1 - smooth(1.7, 3.5, d));
+  }
+
+  const sideX = narrow ? 1.45 : 1.15;
+  let x = lerp(sideX * (0.55 + 0.45 * turn), narrow ? 0 : -1.9, smooth(GATE_Z - 3.5, START_Z, z));
+  x = lerp(x, 0, end);
+  pos.set(x, lerp(EYE, 1.72, hero), z);
+
+  look.set(lerp(-0.5, WALL_X, turn), lerp(1.5, narrow ? 1.38 : 1.66, turn), z - lerp(8, STAND, turn));
+  if (hero > 0) {
+    const hx = narrow ? 0 : -3.0, hy = narrow ? 3.5 : 2.55, hz = narrow ? GATE_Z : GATE_Z - 2;
+    look.set(lerp(look.x, hx, hero), lerp(look.y, hy, hero), lerp(look.z, hz, hero));
+  }
+  if (end > 0) look.set(lerp(look.x, narrow ? 0 : -1.5, end), lerp(look.y, narrow ? 1.3 : 1.75, end), lerp(look.z, END_Z, end));
+  cam.position.copy(pos);
+  cam.lookAt(look);
+}
+
+// ---------------------------------------------------------------- overlay: caption, rail, contact
+const caption = $('caption'), reach = $('reach');
+const railStops = [];
+
+function captionFor(ex) {
+  const d = ex.data;
+  switch (ex.kind) {
+    case 'about': return ['About', person.name, `${person.role}. ${person.place}.`];
+    case 'work': return ['Selected work', d.title, d.line];
+    case 'job': return [`Experience, ${d.from}${d.to ? ` to ${d.to}` : ''}`, d.company, d.title];
+    case 'article': return [`Writing, ${d.outlet}`, d.title, d.sub];
+    case 'repo': return ['Open source', d.name, d.line];
+    case 'skills': return ['Skills', 'What I work with', d.map((s) => s.area).join(', ')];
+    case 'edu': return [`Education, ${d.year}`, d.school, d.detail];
+    default: return ['', '', ''];
+  }
+}
+
+function setActive(i) {
+  if (i === active) return;
+  active = i;
+  if (i < 0) { caption.hidden = true; return; }
+  const [where, title, line] = captionFor(exhibits[i]);
+  $('capWhere').textContent = where; $('capTitle').textContent = title; $('capLine').textContent = line;
+  caption.classList.toggle('caption--right', !!exhibits[i].wide);     // keep clear of the wide painted pieces
+  caption.hidden = false;
+}
+
+function buildRail() {
+  const line = $('railLine');
+  const short = { work: 'Work', skills: 'Skills', about: 'About' };
+  stops.forEach((s) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'rail__stop'; b.textContent = short[s.key] || s.title;
+    b.setAttribute('aria-label', `Go to ${s.title}`);
+    b.style.left = `${s.p * 100}%`;
+    b.addEventListener('click', () => { closeDrawer(); walkTo(s.z); });
+    line.appendChild(b); railStops.push(b);
+  });
+}
+
+function buildReach() {
+  reach.innerHTML = `<h2>Get in touch</h2>
+    <p>Happy to talk about AI platforms, agentic systems and engineering teams.</p>
+    <dl>
+      <dt>Email</dt><dd><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></dd>
+      <dt>Phone</dt><dd><a href="tel:${esc(person.phone.replace(/\s/g, ''))}">${esc(person.phone)}</a></dd>
+      ${person.links.map((l) => `<dt>${esc(l.label)}</dt><dd><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.text)}</a></dd>`).join('')}
+    </dl>`;
+}
+
+function updateOverlay(z) {
+  body.classList.toggle('past-hero', p > 0.022);
+  $('hero').style.opacity = String(1 - smooth(0.002, 0.02, p));
+
+  let best = -1, bestD = 1e9;
+  for (const ex of exhibits) {
+    const d = Math.abs(z - ex.standZ), reachD = ex.wide ? ex.w / 2 + 0.2 : 1.25;
+    if (d < reachD && d < bestD) { best = ex.index; bestD = d; }
+  }
+  setActive(drawerOpen ? active : best);
+  caption.hidden = drawerOpen || active < 0;
+  reach.hidden = drawerOpen || p < 0.985;
+
+  let cur = null;
+  for (const s of stops) if (z <= s.signZ + 1.5) cur = s;
+  const key = cur ? cur.key : '';
+  if (key !== chapter) {
+    chapter = key;
+    $('railChapter').textContent = cur ? cur.title : 'At the gate';
+    railStops.forEach((b, i) => b.setAttribute('aria-current', String(stops[i].key === key)));
+    try { history.replaceState(null, '', key ? `#${key}` : location.pathname + location.search); } catch { /* not allowed in some frames */ }
+  }
+  $('railClock').textContent = clockAt(p);
+  $('railSun').style.left = `${p * 100}%`;
+  $('railDone').style.width = `${p * 100}%`;
+}
+
+// ---------------------------------------------------------------- drawer
+const drawer = $('drawer');
+let drawerOpen = false, drawerFrom = null;
+
+function drawerHtml(ex) {
+  const d = ex.data;
+  const paras = (list) => list.map((t) => `<p class="text">${esc(t)}</p>`).join('');
+  const out = (label, url) => `<a class="plate-btn plate-btn--solid" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  switch (ex.kind) {
+    case 'about':
+      return `<h2 id="drawerTitle">${esc(person.name)}</h2><p class="sub">${esc(person.headline)}</p>${paras(person.about)}
+        <dl class="facts">${person.facts.map((f) => `<div><dt>${esc(f.value)}</dt><dd>${esc(f.label)}</dd></div>`).join('')}</dl>`;
+    case 'work':
+      return `<h2 id="drawerTitle">${esc(d.title)}</h2><p class="sub">${esc(d.line)}</p>${paras(d.body)}
+        <ul class="tags">${d.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    case 'job':
+      return `<p class="years">${esc(d.from)}${d.to ? ` to ${esc(d.to)}` : ''}</p><h2 id="drawerTitle">${esc(d.company)}</h2>
+        <p class="sub">${esc(d.title)}</p>${paras(d.notes)}`;
+    case 'article':
+      return `<p class="meta">${esc(d.outlet)}, ${esc(d.date)}, ${esc(d.read)}</p><h2 id="drawerTitle">${esc(d.title)}</h2><p class="sub">${esc(d.sub)}</p>
+        <div class="links">${out('Read on Medium', d.url)}<a class="plate-btn" href="${esc(writingMore.url)}" target="_blank" rel="noopener">${esc(writingMore.label)}</a></div>`;
+    case 'repo':
+      return `<p class="meta">${esc(d.lang)}${d.licence ? `, ${esc(d.licence)} licence` : ''}</p><h2 id="drawerTitle">${esc(d.name)}</h2><p class="text">${esc(d.line)}</p>
+        <div class="links">${out('Open on GitHub', d.url)}<a class="plate-btn" href="${esc(openSourceMore.url)}" target="_blank" rel="noopener">${esc(openSourceMore.label)}</a></div>`;
+    case 'skills':
+      return `<h2 id="drawerTitle">Skills</h2><dl class="skills">${d.map((s) => `<dt>${esc(s.area)}</dt><dd>${esc(s.items.join(', '))}</dd>`).join('')}</dl>`;
+    case 'edu':
+      return `<p class="years">${esc(d.year)}</p><h2 id="drawerTitle">${esc(d.school)}</h2><p class="sub">${esc(d.detail)}</p>`;
+    default: return '';
+  }
+}
+
+function openDrawer(i, moveCamera = true) {
+  const ex = exhibits[i];
+  if (!ex) return;
+  if (!drawerOpen) drawerFrom = document.activeElement;
+  drawerOpen = true;
+  const group = exhibits.filter((x) => x.chapter === ex.chapter);
+  $('drawerWhere').textContent = group.length > 1 ? `${ex.chapterTitle}, ${group.indexOf(ex) + 1} of ${group.length}` : ex.chapterTitle;
+  $('drawerBody').innerHTML = drawerHtml(ex);
+  $('drawerBody').scrollTop = 0;
+  $('drawerPrev').disabled = i === 0; $('drawerNext').disabled = i === exhibits.length - 1;
+  drawer.hidden = false;
+  drawer.dataset.index = String(i);
+  setActive(i);
+  if (moveCamera) walkTo(ex.standZ);
+  $('drawerClose').focus({ preventScroll: true });
+}
+function closeDrawer() {
+  if (!drawerOpen) return;
+  drawerOpen = false; drawer.hidden = true;
+  if (drawerFrom && drawerFrom.focus) drawerFrom.focus({ preventScroll: true });
+}
+$('drawerClose').addEventListener('click', closeDrawer);
+$('drawerPrev').addEventListener('click', () => openDrawer(Number(drawer.dataset.index) - 1));
+$('drawerNext').addEventListener('click', () => openDrawer(Number(drawer.dataset.index) + 1));
+$('capOpen').addEventListener('click', () => { if (active >= 0) openDrawer(active); });
+$('startBtn').addEventListener('click', () => walkTo(stops[0].z));
+$('mark').addEventListener('click', (e) => { e.preventDefault(); closeDrawer(); if (walking) walkTo(START_Z); else window.scrollTo(0, 0); });
+
+// ---------------------------------------------------------------- pointer and keys
+let THREE_ = null;
+function setup() {
+  buildRail(); buildReach();
+  const cv = $('scene');
+  import('./vendor/three.module.min.js').then((T) => {
+    THREE_ = T; look = new T.Vector3(); pos = new T.Vector3();
+    const ray = new T.Raycaster(), ptr = new T.Vector2();
+    const pick = (e) => {
+      const r = cv.getBoundingClientRect();
+      ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ptr, world.camera);
+      const hit = ray.intersectObjects(world.targets, false)[0];
+      return hit && hit.distance < 9 ? hit.object.userData.index : -1;
+    };
+    cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const i = pick(e); world.setHover(i); cv.style.cursor = i >= 0 ? 'pointer' : ''; });
+    cv.addEventListener('click', (e) => { const i = pick(e); if (i >= 0) openDrawer(i); else closeDrawer(); });
+  });
+  window.addEventListener('resize', onResize);
+  window.addEventListener('hashchange', jumpFromHash);
+  window.addEventListener('keydown', (e) => {
+    if (!walking || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { closeDrawer(); return; }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (typing) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const z = zOfP(scrollP());
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      let i = active >= 0 ? active + dir : dir > 0 ? exhibits.findIndex((x) => x.standZ < z - 0.2) : exhibits.findLastIndex((x) => x.standZ > z + 0.2);
+      if (dir > 0 && (active === exhibits.length - 1 || (i === -1 && active < 0))) { closeDrawer(); walkTo(FINAL_Z); return; }
+      i = clamp(i, 0, exhibits.length - 1);
+      if (drawerOpen) openDrawer(i); else walkTo(exhibits[i].standZ);
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && walking) requestAnimationFrame((t) => { last = t; frame(t); }); });
+}
+
+function jumpFromHash() {
+  const key = location.hash.slice(1);
+  if (key === 'text') { showText(); return; }
+  const s = stops.find((x) => x.key === key);
+  if (s && walking && key !== chapter) { walkTo(s.z, true); p = pOfZ(s.z); }
+}
+
+// ---------------------------------------------------------------- the loop
+let raf = 0, firstFrame = true;
+function frame(t) {
+  cancelAnimationFrame(raf);
+  if (!walking || document.hidden || !look) { if (walking && !look) raf = requestAnimationFrame(frame); return; }
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  if (tween) {
+    const k = clamp((t - tween.t0) / tween.dur);
+    window.scrollTo(0, lerp(tween.from, tween.to, ease(k)));
+    if (k >= 1) tween = null;
+  }
+  const target = scrollP();
+  p = reduced || firstFrame ? target : p + (target - p) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(target - p) < 0.00002) p = target;
+  const z = zOfP(p);
+  placeCamera(z);
+  world.setDay(p, t / 1000);
+  world.render();
+  updateOverlay(z);
+  if (firstFrame) { firstFrame = false; requestAnimationFrame(() => body.classList.add('walk-ready')); }
+  raf = requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- start
+if (location.hash === '#text' || reduced || !canWebGL()) showText();
+else showWalk();
