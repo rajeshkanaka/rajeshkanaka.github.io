@@ -8,7 +8,7 @@ export const person = {
   headline: 'Building intelligent systems, and the teams that ship them.',
   about: [
     'An AI-first technical leader with 19+ years in software engineering. For the last five I have driven generative-AI strategy, roadmaps and delivery for enterprise clients.',
-    'Today I lead a team of ten engineers at KPMG Global Services in Pune, delivering enterprise AI for banking and financial services clients. I also write about agentic coding and maintain open-source AI tooling.',
+    'Today I am an Associate Director at KPMG Global Services in Pune, leading an engineering team that delivers enterprise AI solutions. I also write about agentic coding and maintain open-source AI tooling.',
   ],
   languages: ['English', 'Hindi', 'Marathi'],
   facts: [
@@ -83,14 +83,14 @@ export const work = [
 export const jobs = [
   {
     id: 'kpmg',
-    mark: 'A team of 10. Enterprise AI for banking and financial services.',
+    mark: 'Leading enterprise AI delivery.',
     from: '2026', to: 'now',
     title: 'Associate Director',
     company: 'KPMG Global Services',
     notes: [
-      'Lead a team of 10 engineers delivering enterprise AI solutions for banking and financial services clients.',
-      'Own a production RAG ingestion platform on Azure end to end: use-case intake, architecture, development, rollout, monitoring and support for a global banking client.',
-      'Drive the AI roadmap and the delivery operating model for client projects on an agentic low-code platform, and guide the migration of legacy projects to modern stacks.',
+      'Lead an engineering team that delivers enterprise AI solutions.',
+      'Responsible for the full delivery cycle: solution design, development, production rollout and support.',
+      'Guide the AI roadmap, engineering standards and the growth of the team.',
     ],
   },
   {
@@ -279,7 +279,7 @@ export const skills = [
   { area: 'AI and ML', items: ['Generative AI', 'Agentic AI', 'Multi-agent systems', 'RAG', 'LLMs', 'LangChain, LangGraph', 'Vertex AI, Google ADK'] },
   { area: 'Engineering', items: ['Python', 'C++', 'FastAPI', 'REST APIs', 'Application architecture', 'CI/CD', 'Observability'] },
   { area: 'Data', items: ['SQL and query tuning', 'PostgreSQL', 'DB2', 'Vector databases', 'pgvector', 'BigQuery'] },
-  { area: 'Cloud', items: ['Google Cloud', 'Cloud Run', 'Cloud SQL', 'Azure OpenAI', 'Azure AI Search'] },
+  { area: 'Cloud', items: ['Google Cloud', 'Cloud Run', 'Cloud SQL', 'Microsoft Azure', 'Looker Studio'] },
   { area: 'Leadership', items: ['Team management', 'Stakeholder management', 'Project management', 'Product management'] },
 ];
 
